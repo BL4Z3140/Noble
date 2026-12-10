@@ -1,9 +1,7 @@
-// =====================================
-// NOBLE AI - UPGRADED JAVASCRIPT
-// =====================================
-
 
 const $ = id => document.getElementById(id);
+
+const BACKEND_URL = "https://noble-ai-13ol.onrender.com";
 
 const sidebar = $("sidebar");
 const messages = $("messages");
@@ -11,8 +9,17 @@ const welcome = $("welcome");
 const input = $("userInput");
 const modal = $("settingsModal");
 
-let chats = JSON.parse(localStorage.getItem("noble_chats") || "[]");
+let chats = [];
+
+try {
+  const saved = JSON.parse(localStorage.getItem("noble_chats") || "[]");
+  chats = Array.isArray(saved) ? saved : [];
+} catch {
+  chats = [];
+}
+
 let activeChat = [];
+let currentChat = null;
 let controller = null;
 
 function saveChats() {
@@ -21,16 +28,18 @@ function saveChats() {
 
 function showWelcome() {
   messages.replaceChildren(welcome);
-  welcome.style.display = "block";
 }
 
 function addMessage(text, type) {
   welcome.remove();
+
   const div = document.createElement("div");
   div.className = "message " + type;
   div.textContent = text;
+
   messages.appendChild(div);
   messages.scrollTop = messages.scrollHeight;
+
   return div;
 }
 
@@ -46,11 +55,14 @@ function renderHistory() {
     return;
   }
 
-  chats.slice().reverse().forEach((chat, index) => {
+  chats.forEach((chat, index) => {
     const btn = document.createElement("button");
+
     btn.className = "history-item";
     btn.textContent = chat.title || "New Chat";
-    btn.addEventListener("click", () => loadChat(chats.length - 1 - index));
+
+    btn.addEventListener("click", () => loadChat(index));
+
     box.appendChild(btn);
   });
 }
@@ -59,43 +71,76 @@ function loadChat(index) {
   const chat = chats[index];
   if (!chat) return;
 
+  currentChat = chat;
   activeChat = chat.messages || [];
+
   messages.replaceChildren();
 
-  activeChat.forEach(item => addMessage(item.content, item.role === "user" ? "user" : "ai"));
+  activeChat.forEach(item => {
+    addMessage(
+      item.content,
+      item.role === "user" ? "user" : "ai"
+    );
+  });
+
   sidebar.classList.remove("active");
 }
 
 function newChat() {
+  if (controller) controller.abort();
+
+  controller = null;
+  currentChat = null;
   activeChat = [];
+
   showWelcome();
   input.value = "";
+
+  $("sendBtn").disabled = false;
   sidebar.classList.remove("active");
 }
 
 $("newChatBtn").addEventListener("click", newChat);
-$("menuBtn").addEventListener("click", () => sidebar.classList.add("active"));
-$("closeSidebarBtn").addEventListener("click", () => sidebar.classList.remove("active"));
 
+$("menuBtn").addEventListener("click", () => {
+  sidebar.classList.add("active");
+});
+
+$("closeSidebarBtn").addEventListener("click", () => {
+  sidebar.classList.remove("active");
+});
+
+// Settings: API key is managed securely on Render.
 $("settingsBtn").addEventListener("click", () => {
-  $("apiKeyInput").value = localStorage.getItem("noble_api_key") || "";
-  $("modelInput").value = localStorage.getItem("noble_model") || "openrouter/free";
+  $("apiKeyInput").value = "";
+  $("apiKeyInput").placeholder = "Stored securely on backend";
+  $("apiKeyInput").disabled = true;
+
+  $("modelInput").value = "Nemotron 3.5 Super VL";
+  $("modelInput").readOnly = true;
+
   modal.classList.add("show");
   sidebar.classList.remove("active");
 });
 
-$("closeSettingsBtn").addEventListener("click", () => modal.classList.remove("show"));
+$("closeSettingsBtn").addEventListener("click", () => {
+  modal.classList.remove("show");
+});
 
 modal.addEventListener("click", event => {
-  if (event.target === modal) modal.classList.remove("show");
+  if (event.target === modal) {
+    modal.classList.remove("show");
+  }
 });
 
 $("saveSettingsBtn").addEventListener("click", () => {
-  localStorage.setItem("noble_api_key", $("apiKeyInput").value.trim());
-  localStorage.setItem("noble_model", $("modelInput").value.trim() || "openrouter/free");
   modal.classList.remove("show");
-  alert("Settings saved!");
+  alert("Your AI settings are managed by Noble AI backend!");
 });
+
+// Remove old browser-stored API keys.
+localStorage.removeItem("noble_api_key");
+localStorage.removeItem("noble_ai_api_key_v1");
 
 document.querySelectorAll(".suggestion").forEach(button => {
   button.addEventListener("click", () => {
@@ -118,60 +163,68 @@ $("moreBtn").addEventListener("click", () => {
 
 async function sendMessage() {
   const text = input.value.trim();
-  if (!text) return;
 
-  const apiKey = localStorage.getItem("noble_api_key");
-  const model = localStorage.getItem("noble_model") || "openrouter/free";
-
-  if (!apiKey) {
-    alert("Please add your API key in Settings first.");
-    return;
-  }
+  if (!text || controller) return;
 
   input.value = "";
+
   addMessage(text, "user");
 
-  activeChat.push({ role: "user", content: text });
+  activeChat.push({
+    role: "user",
+    content: text
+  });
+
+  if (!currentChat) {
+    currentChat = {
+      title: text.slice(0, 35),
+      messages: activeChat
+    };
+
+    chats.push(currentChat);
+  }
 
   const loading = addMessage("Noble AI is thinking...", "ai");
+
   controller = new AbortController();
   $("sendBtn").disabled = true;
 
   try {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const response = await fetch(`${BACKEND_URL}/chat`, {
       method: "POST",
       headers: {
-        "Authorization": "Bearer " + apiKey,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model,
         messages: activeChat
       }),
       signal: controller.signal
     });
 
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message || "Request failed");
 
-    const reply = data.choices?.[0]?.message?.content || "I couldn't generate a response.";
-    loading.textContent = reply;
-    activeChat.push({ role: "assistant", content: reply });
-
-    if (!chats.length || chats[chats.length - 1].messages !== activeChat) {
-      chats.push({
-        title: text.slice(0, 35),
-        messages: activeChat
-      });
+    if (!response.ok) {
+      throw new Error(data.error || "AI request failed.");
     }
+
+    const reply = data.reply || "No response received.";
+
+    loading.textContent = reply;
+
+    activeChat.push({
+      role: "assistant",
+      content: reply
+    });
 
     saveChats();
     renderHistory();
 
   } catch (error) {
-    loading.textContent = error.name === "AbortError"
-      ? "Generation stopped."
-      : "Error: " + error.message;
+    loading.textContent =
+      error.name === "AbortError"
+        ? "Generation stopped."
+        : "Error: " + error.message;
+
   } finally {
     controller = null;
     $("sendBtn").disabled = false;
@@ -192,6 +245,4 @@ $("stopBtn").addEventListener("click", () => {
 });
 
 renderHistory();
-
     
-        
