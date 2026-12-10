@@ -1,4 +1,8 @@
 
+/* =================================
+   NOBLE AI - PREMIUM STYLE
+================================= */
+
 * {
   margin: 0;
   padding: 0;
@@ -14,6 +18,7 @@
   --muted: #9292a5;
   --accent: #8b5cf6;
   --accent-hover: #7542e8;
+  --glow: rgba(139, 92, 246, 0.25);
 }
 
 body {
@@ -21,11 +26,10 @@ body {
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
+  overflow: hidden;
 }
 
-button,
-input,
-textarea {
+button, input, textarea {
   font: inherit;
 }
 
@@ -33,50 +37,65 @@ button {
   cursor: pointer;
   border: none;
   color: var(--text);
-  transition: 0.2s ease;
+  transition: all 0.25s ease;
 }
 
-/* Main Layout */
+button:active {
+  transform: scale(0.96);
+}
+
+/* MAIN LAYOUT */
 
 .app {
   display: flex;
   min-height: 100vh;
+  width: 100%;
 }
 
-/* Sidebar */
+/* SIDEBAR */
 
 .sidebar {
-  width: 260px;
+  width: 270px;
   background: var(--panel);
   border-right: 1px solid var(--border);
   padding: 22px 16px;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  position: relative;
+  z-index: 50;
+  transition: transform 0.3s ease;
 }
 
 .brand {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
 }
 
 .brand h2 {
-  font-size: 25px;
-  color: var(--accent);
+  font-size: 26px;
   letter-spacing: 1px;
+  background: linear-gradient(90deg, #a78bfa, #60a5fa);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
 }
 
 #newChatBtn {
-  background: var(--accent);
+  background: linear-gradient(135deg, #8b5cf6, #6941d9);
   padding: 13px;
-  border-radius: 10px;
+  border-radius: 11px;
   font-weight: bold;
+  box-shadow: 0 4px 15px var(--glow);
 }
 
 #newChatBtn:hover {
   background: var(--accent-hover);
+  transform: translateY(-2px);
 }
+
+/* CHAT HISTORY */
 
 .chat-history {
   margin-top: 35px;
@@ -86,7 +105,8 @@ button {
 
 .chat-history h3 {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 1px;
   margin-bottom: 15px;
 }
 
@@ -99,25 +119,53 @@ button {
 #chatList button {
   background: transparent;
   text-align: left;
-  padding: 11px;
-  border-radius: 8px;
+  padding: 12px;
+  border-radius: 9px;
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #chatList button:hover {
   background: var(--panel-light);
-  color: var(--text);
+  color: white;
 }
+
+/* SIDEBAR SETTINGS */
 
 .sidebar-bottom button {
   width: 100%;
   padding: 13px;
   background: var(--panel-light);
-  border-radius: 9px;
+  border-radius: 10px;
   text-align: left;
 }
 
-/* Main Chat Area */
+.sidebar-bottom button:hover {
+  background: #302a42;
+}
+
+/* CLOSE SIDEBAR BUTTON */
+
+.close-sidebar {
+  display: none;
+  position: absolute;
+  top: 18px;
+  right: 15px;
+  background: #29243a;
+  color: white;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 17px;
+  z-index: 60;
+}
+
+.close-sidebar:hover {
+  background: #dc4444;
+}
+
+/* MAIN CHAT AREA */
 
 .main {
   flex: 1;
@@ -125,15 +173,25 @@ button {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  background:
+    radial-gradient(
+      circle at 50% 0%,
+      rgba(139, 92, 246, 0.07),
+      transparent 45%
+    ),
+    var(--bg);
 }
 
+/* TOPBAR */
+
 .topbar {
-  height: 65px;
+  height: 68px;
   padding: 0 25px;
   display: flex;
   align-items: center;
   gap: 16px;
   border-bottom: 1px solid var(--border);
+  background: rgba(23, 23, 34, 0.8);
 }
 
 .topbar h2 {
@@ -142,7 +200,12 @@ button {
 
 #menuBtn {
   background: transparent;
-  font-size: 22px;
+  font-size: 23px;
+  padding: 5px;
+}
+
+#menuBtn:hover {
+  color: #a78bfa;
 }
 
 .status {
@@ -151,7 +214,7 @@ button {
   font-size: 12px;
 }
 
-/* Messages */
+/* MESSAGES */
 
 .messages {
   flex: 1;
@@ -159,20 +222,22 @@ button {
   padding: 30px 8%;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 18px;
+  scroll-behavior: smooth;
 }
 
 .welcome {
   margin: auto;
   text-align: center;
+  animation: welcomeAppear 0.8s ease;
 }
 
 .welcome h1 {
-  font-size: 34px;
-  margin-bottom: 12px;
+  font-size: 36px;
+  margin-bottom: 13px;
   background: linear-gradient(90deg, #a78bfa, #60a5fa);
-  -webkit-background-clip: text;
   background-clip: text;
+  -webkit-background-clip: text;
   color: transparent;
 }
 
@@ -181,30 +246,44 @@ button {
   font-size: 15px;
 }
 
-/* Suggestions */
+@keyframes welcomeAppear {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* SUGGESTIONS */
 
 .suggestions {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 20px;
+  padding: 12px 20px;
 }
 
 .suggestion {
   background: var(--panel-light);
   border: 1px solid var(--border);
-  padding: 10px 15px;
-  border-radius: 20px;
+  padding: 11px 16px;
+  border-radius: 22px;
   font-size: 13px;
+  color: var(--muted);
 }
 
 .suggestion:hover {
   border-color: var(--accent);
+  color: white;
   background: #29243a;
+  transform: translateY(-3px);
 }
 
-/* Chat Input */
+/* CHAT INPUT */
 
 .chat-form {
   display: flex;
@@ -216,7 +295,13 @@ button {
   padding: 12px;
   background: var(--panel-light);
   border: 1px solid var(--border);
-  border-radius: 15px;
+  border-radius: 16px;
+  transition: all 0.3s ease;
+}
+
+.chat-form:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 18px var(--glow);
 }
 
 .chat-form textarea {
@@ -236,21 +321,28 @@ button {
 }
 
 #sendBtn {
-  background: var(--accent);
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
+  background: linear-gradient(135deg, #8b5cf6, #6941d9);
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  border-radius: 12px;
   font-size: 20px;
 }
 
 #sendBtn:hover {
-  background: var(--accent-hover);
+  box-shadow: 0 0 15px var(--glow);
+  transform: translateY(-2px);
+}
+
+#sendBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 #stopBtn {
   background: #dc4444;
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 10px;
 }
 
 .disclaimer {
@@ -260,17 +352,19 @@ button {
   padding: 5px 10px 15px;
 }
 
-/* Settings Modal */
+/* SETTINGS MODAL */
 
 .settings-modal {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 15px;
   z-index: 100;
+  animation: fadeIn 0.2s ease;
 }
 
 .settings-modal[hidden] {
@@ -285,12 +379,13 @@ button {
   max-height: 90vh;
   overflow-y: auto;
   padding: 25px;
-  border-radius: 16px;
+  border-radius: 17px;
+  animation: modalAppear 0.25s ease;
 }
 
 .settings-box h2 {
   margin-bottom: 22px;
-  color: var(--accent);
+  color: #a78bfa;
 }
 
 .settings-box label {
@@ -307,7 +402,7 @@ button {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   outline: none;
 }
 
@@ -329,7 +424,7 @@ button {
 .settings-actions button {
   flex: 1;
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--accent);
 }
 
@@ -337,20 +432,53 @@ button {
   background: var(--panel-light);
 }
 
-/* Mobile Responsive */
+.settings-actions button:hover {
+  filter: brightness(1.2);
+}
+
+/* ANIMATIONS */
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* MOBILE RESPONSIVE */
 
 @media (max-width: 700px) {
+
   .sidebar {
     position: fixed;
-    left: -270px;
+    left: 0;
     top: 0;
     bottom: 0;
-    z-index: 50;
-    transition: left 0.25s ease;
+    width: 270px;
+    height: 100dvh;
+    transform: translateX(-100%);
+    box-shadow: 12px 0 35px rgba(0, 0, 0, 0.35);
   }
 
   .sidebar.active {
-    left: 0;
+    transform: translateX(0);
+  }
+
+  .close-sidebar {
+    display: block;
+  }
+
+  .main {
+    width: 100%;
   }
 
   .topbar {
@@ -377,4 +505,38 @@ button {
     font-size: 11px;
     padding: 9px 11px;
   }
+
+  .settings-box {
+    padding: 20px;
   }
+}
+
+/* SCROLLBAR */
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #414153;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #8b5cf6;
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  }
+  
