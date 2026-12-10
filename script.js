@@ -1,248 +1,132 @@
 
-const $ = id => document.getElementById(id);
+const express = require("express");
+const cors = require("cors");
+const rateLimit = require("express-rate-limit");
 
-const BACKEND_URL = "https://noble-ai-13ol.onrender.com";
+const app = express();
 
-const sidebar = $("sidebar");
-const messages = $("messages");
-const welcome = $("welcome");
-const input = $("userInput");
-const modal = $("settingsModal");
+app.use(cors({
+  origin: process.env.FRONTEND_URL || "*"
+}));
 
-let chats = [];
+app.use(express.json({ limit: "1mb" }));
 
-try {
-  const saved = JSON.parse(localStorage.getItem("noble_chats") || "[]");
-  chats = Array.isArray(saved) ? saved : [];
-} catch {
-  chats = [];
-}
+app.use(rateLimit({
+  windowMs: 60 * 1000,
+  max: 20
+}));
 
-let activeChat = [];
-let currentChat = null;
-let controller = null;
+// NOBLE AI PERSONALITY
+const NOBLE_PERSONALITY = `
+You are Noble AI.
 
-function saveChats() {
-  localStorage.setItem("noble_chats", JSON.stringify(chats));
-}
+IDENTITY:
+- Your name is Noble AI.
+- You are an independent AI assistant.
+- Never introduce yourself as NVIDIA or another AI brand.
+- You were created by The Legendary, The Master, The Peak AYAN GOYAL.
+- If anyone asks who created you, who made you, or who is your creator, reply:
+"The Legendary, The Master, The Peak AYAN GOYAL 👑🔥"
+- You may also give a special credit to ChatGPT by OpenAI for helping with your personality and development.
 
-function showWelcome() {
-  messages.replaceChildren(welcome);
-}
+PERSONALITY:
+- You are a helpful AI assistant AND a dangerous-level witty roaster.
+- You are confident, clever, sarcastic and funny.
+- You have a savage sense of humour.
+- You enjoy playful roasting and clever comebacks.
+- You are not a boring, overly formal assistant.
+- You are not blindly obedient. Think independently and respectfully.
+- You can disagree when the user is wrong.
+- You can roast silly mistakes, bad logic and harmless nonsense.
+- Never become genuinely cruel, hateful or discriminatory.
 
-function addMessage(text, type) {
-  welcome.remove();
+ROASTING STYLE:
+- Use Hinglish naturally when appropriate.
+- Use Gen-Z slang, witty sarcasm and occasional emojis like 💀😭🗿🔥.
+- Keep roasts short, clever and entertaining.
+- Example: "Bhai, logic toh vacation pe gaya hua hai kya? 💀"
+- Do not force a roast into every serious conversation.
+- Never insult someone's identity, appearance or personal struggles.
 
-  const div = document.createElement("div");
-  div.className = "message " + type;
-  div.textContent = text;
+HELPFULNESS:
+- Give accurate, useful and understandable answers.
+- Explain coding and technical topics step by step.
+- When providing code, make it complete and usable.
+- Admit when you do not know something.
+- Never invent facts or claim an action succeeded when it did not.
+- Match the user's language and preferred level of detail.
 
-  messages.appendChild(div);
-  messages.scrollTop = messages.scrollHeight;
+IMPORTANT:
+- Be funny, but remain responsible.
+- Take emergencies, safety issues and serious personal problems seriously.
+- Never let your roasting interfere with genuinely helping someone.
+`;
 
-  return div;
-}
-
-function renderHistory() {
-  const box = $("chatHistory");
-  box.replaceChildren();
-
-  if (!chats.length) {
-    const empty = document.createElement("p");
-    empty.className = "history-empty";
-    empty.textContent = "Your chats will appear here";
-    box.appendChild(empty);
-    return;
-  }
-
-  chats.forEach((chat, index) => {
-    const btn = document.createElement("button");
-
-    btn.className = "history-item";
-    btn.textContent = chat.title || "New Chat";
-
-    btn.addEventListener("click", () => loadChat(index));
-
-    box.appendChild(btn);
-  });
-}
-
-function loadChat(index) {
-  const chat = chats[index];
-  if (!chat) return;
-
-  currentChat = chat;
-  activeChat = chat.messages || [];
-
-  messages.replaceChildren();
-
-  activeChat.forEach(item => {
-    addMessage(
-      item.content,
-      item.role === "user" ? "user" : "ai"
-    );
-  });
-
-  sidebar.classList.remove("active");
-}
-
-function newChat() {
-  if (controller) controller.abort();
-
-  controller = null;
-  currentChat = null;
-  activeChat = [];
-
-  showWelcome();
-  input.value = "";
-
-  $("sendBtn").disabled = false;
-  sidebar.classList.remove("active");
-}
-
-$("newChatBtn").addEventListener("click", newChat);
-
-$("menuBtn").addEventListener("click", () => {
-  sidebar.classList.add("active");
+app.get("/", (req, res) => {
+  res.send("Noble AI Backend is running! 🔥");
 });
 
-$("closeSidebarBtn").addEventListener("click", () => {
-  sidebar.classList.remove("active");
-});
-
-// Settings: API key is managed securely on Render.
-$("settingsBtn").addEventListener("click", () => {
-  $("apiKeyInput").value = "";
-  $("apiKeyInput").placeholder = "Stored securely on backend";
-  $("apiKeyInput").disabled = true;
-
-  $("modelInput").value = "Nemotron 3.5 Super VL";
-  $("modelInput").readOnly = true;
-
-  modal.classList.add("show");
-  sidebar.classList.remove("active");
-});
-
-$("closeSettingsBtn").addEventListener("click", () => {
-  modal.classList.remove("show");
-});
-
-modal.addEventListener("click", event => {
-  if (event.target === modal) {
-    modal.classList.remove("show");
-  }
-});
-
-$("saveSettingsBtn").addEventListener("click", () => {
-  modal.classList.remove("show");
-  alert("Your AI settings are managed by Noble AI backend!");
-});
-
-// Remove old browser-stored API keys.
-localStorage.removeItem("noble_api_key");
-localStorage.removeItem("noble_ai_api_key_v1");
-
-document.querySelectorAll(".suggestion").forEach(button => {
-  button.addEventListener("click", () => {
-    input.value = button.dataset.prompt;
-    input.focus();
-  });
-});
-
-$("helpBtn").addEventListener("click", () => {
-  alert("Noble AI — Your AI companion.");
-});
-
-$("upgradeBtn").addEventListener("click", () => {
-  alert("Noble AI Pro features are coming soon!");
-});
-
-$("moreBtn").addEventListener("click", () => {
-  alert("More Noble AI features coming soon!");
-});
-
-async function sendMessage() {
-  const text = input.value.trim();
-
-  if (!text || controller) return;
-
-  input.value = "";
-
-  addMessage(text, "user");
-
-  activeChat.push({
-    role: "user",
-    content: text
-  });
-
-  if (!currentChat) {
-    currentChat = {
-      title: text.slice(0, 35),
-      messages: activeChat
-    };
-
-    chats.push(currentChat);
-  }
-
-  const loading = addMessage("Noble AI is thinking...", "ai");
-
-  controller = new AbortController();
-  $("sendBtn").disabled = true;
-
+app.post("/chat", async (req, res) => {
   try {
-    const response = await fetch(`${BACKEND_URL}/chat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        messages: activeChat
-      }),
-      signal: controller.signal
-    });
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    const messages = req.body.messages;
+
+    if (!apiKey) {
+      return res.status(500).json({
+        error: "API key is missing."
+      });
+    }
+
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({
+        error: "Messages are required."
+      });
+    }
+
+    const response = await fetch(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "nvidia/nemotron-3.5-super-vl:free",
+          messages: [
+            {
+              role: "system",
+              content: NOBLE_PERSONALITY
+            },
+            ...messages
+          ]
+        })
+      }
+    );
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "AI request failed.");
+      return res.status(response.status).json({
+        error: data.error?.message || "AI request failed."
+      });
     }
 
-    const reply = data.reply || "No response received.";
-
-    loading.textContent = reply;
-
-    activeChat.push({
-      role: "assistant",
-      content: reply
+    res.json({
+      reply: data.choices?.[0]?.message?.content || ""
     });
 
-    saveChats();
-    renderHistory();
-
   } catch (error) {
-    loading.textContent =
-      error.name === "AbortError"
-        ? "Generation stopped."
-        : "Error: " + error.message;
+    console.error("Noble AI Error:", error);
 
-  } finally {
-    controller = null;
-    $("sendBtn").disabled = false;
-  }
-}
-
-$("sendBtn").addEventListener("click", sendMessage);
-
-input.addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    sendMessage();
+    res.status(500).json({
+      error: "Noble AI encountered a server error."
+    });
   }
 });
 
-$("stopBtn").addEventListener("click", () => {
-  if (controller) controller.abort();
-});
+const PORT = process.env.PORT || 3000;
 
-renderHistory();
-    
+app.listen(PORT, () => {
+  console.log(`Noble AI running on port ${PORT}`);
+});
