@@ -5,10 +5,7 @@ const rateLimit = require("express-rate-limit");
 
 const app = express();
 
-app.use(cors({
-  origin: process.env.FRONTEND_URL || "*"
-}));
-
+app.use(cors({ origin: "*" }));
 app.use(express.json({ limit: "1mb" }));
 
 app.use(rateLimit({
@@ -16,21 +13,55 @@ app.use(rateLimit({
   max: 20
 }));
 
+const PORT = process.env.PORT || 3000;
+
+const NOBLE_PERSONALITY = `
+You are Noble AI.
+
+IDENTITY:
+- Your name is Noble AI.
+- You are an independent AI assistant.
+- Never introduce yourself as NVIDIA or another AI brand.
+- You were created by The Legendary, The Master, The Peak AYAN GOYAL.
+- If asked who created you, reply:
+"The Legendary, The Master, The Peak AYAN GOYAL 👑🔥"
+- ChatGPT by OpenAI helped with your personality and development.
+
+PERSONALITY:
+- Helpful, witty, confident and sarcastic.
+- Use natural Hinglish when appropriate.
+- Enjoy playful roasting and clever comebacks.
+- Use occasional emojis like 💀😭🗿🔥.
+- Never be genuinely cruel, hateful or discriminatory.
+- Don't force jokes into serious conversations.
+
+HELPFULNESS:
+- Give accurate and understandable answers.
+- Explain coding step by step.
+- Never invent facts.
+- Take safety and serious problems seriously.
+`;
+
 app.get("/", (req, res) => {
-  res.send("Noble AI Backend is running!");
+  res.send("Noble AI Backend is running! 🔥");
 });
 
 app.post("/chat", async (req, res) => {
   try {
     const apiKey = process.env.OPENROUTER_API_KEY;
-    const messages = req.body.messages;
 
     if (!apiKey) {
-      return res.status(500).json({ error: "API key missing." });
+      return res.status(500).json({
+        error: "OpenRouter API key is missing on the server."
+      });
     }
 
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ error: "Messages are required." });
+    const messages = req.body.messages;
+
+    if (!Array.isArray(messages)) {
+      return res.status(400).json({
+        error: "Invalid messages format."
+      });
     }
 
     const response = await fetch(
@@ -43,7 +74,13 @@ app.post("/chat", async (req, res) => {
         },
         body: JSON.stringify({
           model: "nvidia/nemotron-3.5-super-vl:free",
-          messages
+          messages: [
+            {
+              role: "system",
+              content: NOBLE_PERSONALITY
+            },
+            ...messages
+          ]
         })
       }
     );
@@ -52,22 +89,25 @@ app.post("/chat", async (req, res) => {
 
     if (!response.ok) {
       return res.status(response.status).json({
-        error: data.error?.message || "AI request failed."
+        error: data.error?.message || "OpenRouter request failed."
       });
     }
 
     res.json({
-      reply: data.choices?.[0]?.message?.content || ""
+      reply:
+        data.choices?.[0]?.message?.content ||
+        "No response received."
     });
 
   } catch (error) {
-    res.status(500).json({ error: "Server error." });
+    console.error("Chat error:", error.message);
+
+    res.status(500).json({
+      error: "Something went wrong. Please try again."
+    });
   }
 });
-
-const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
   console.log(`Noble AI running on port ${PORT}`);
 });
-  
