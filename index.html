@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,7 +11,9 @@
 <body>
 
 <div class="app">
+
   <aside class="sidebar" id="sidebar">
+
     <div class="brand">
       <div class="brand-logo">N</div>
       <span>Noble AI</span>
@@ -22,6 +25,14 @@
     </button>
 
     <div class="recent-title">◷ &nbsp; Recent</div>
+
+    <input
+      type="search"
+      id="historySearch"
+      placeholder="Search conversations..."
+      autocomplete="off"
+    >
+
     <div class="history" id="chatHistory">
       <p class="history-empty">Your chats will appear here</p>
     </div>
@@ -45,9 +56,11 @@
       </div>
       <span class="profile-more">»</span>
     </div>
+
   </aside>
 
   <main class="main">
+
     <header class="topbar">
       <button class="menu-btn" id="menuBtn">☰</button>
       <div class="model-pill">✦ Noble AI <span>⌄</span></div>
@@ -55,68 +68,110 @@
     </header>
 
     <section class="chat-area" id="messages">
+
       <div class="welcome" id="welcome">
+
         <div class="orb-wrap">
           <div class="orb"></div>
         </div>
+
         <h1>Welcome to your AI companion</h1>
+
         <p class="welcome-subtitle">
           I am Noble AI. Ask me anything, create something amazing, or explore a new idea.
         </p>
 
         <div class="suggestions">
+
           <button class="suggestion" data-prompt="Explain a coding concept in simple words.">
             <span>⌘</span>
             <strong>Explain Code</strong>
             <small>Understand code and solve problems.</small>
           </button>
+
           <button class="suggestion" data-prompt="Help me plan a productive day.">
             <span>◷</span>
             <strong>Plan Something</strong>
             <small>Organize your ideas and plans.</small>
           </button>
+
           <button class="suggestion" data-prompt="Give me some creative project ideas.">
             <span>✧</span>
             <strong>Brainstorm Ideas</strong>
             <small>Discover something creative.</small>
           </button>
+
         </div>
       </div>
+
     </section>
 
     <div class="composer-wrap">
+
       <div class="composer">
-        <textarea id="userInput" rows="1" placeholder="Message Noble AI..."></textarea>
+
+        <textarea
+          id="userInput"
+          rows="1"
+          placeholder="Message Noble AI..."
+        ></textarea>
+
         <div class="composer-bottom">
+
           <div class="tools">
             <span class="tool-chip">⌁ &nbsp; Files</span>
             <span class="tool-chip">▧ &nbsp; Images</span>
             <span class="tool-chip">✧ &nbsp; AI</span>
           </div>
+
           <div class="send-tools">
             <button class="stop-btn" id="stopBtn" title="Stop">■</button>
             <button class="send-btn" id="sendBtn" title="Send">➤</button>
           </div>
+
         </div>
       </div>
-      <p class="disclaimer">Noble AI can make mistakes. Verify important information.</p>
+
+      <p class="disclaimer">
+        Noble AI can make mistakes. Verify important information.
+      </p>
+
     </div>
+
   </main>
 </div>
 
 <div class="modal" id="settingsModal">
+
   <div class="modal-box">
+
     <button class="modal-close" id="closeSettingsBtn">×</button>
+
     <h2>Settings</h2>
     <p>Configure your Noble AI experience.</p>
+
     <label>OpenRouter API Key</label>
-    <input id="apiKeyInput" type="password" placeholder="Enter your API key">
+    <input
+      id="apiKeyInput"
+      type="password"
+      placeholder="Managed securely on backend"
+    >
+
     <label>AI Model</label>
-    <input id="modelInput" type="text" placeholder="openrouter/free">
-    <button class="save-btn" id="saveSettingsBtn">Save Settings</button>
+    <input
+      id="modelInput"
+      type="text"
+      placeholder="Noble AI Model"
+    >
+
+    <button class="save-btn" id="saveSettingsBtn">
+      Save Settings
+    </button>
+
   </div>
 </div>
 
 <script src="script.js"></script>
+
 </body>
 </html>
