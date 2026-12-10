@@ -1,84 +1,198 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101018">
+  <meta name="description" content="Noble AI - Your intelligent AI assistant">
   <title>Noble AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
   <div class="app">
+
+    <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
+
       <div class="brand">
         <h2>Noble AI</h2>
-        <button id="newChatBtn">+ New Chat</button>
+        <button id="newChatBtn">＋ New Chat</button>
       </div>
 
+      <!-- Chat History -->
       <div class="chat-history">
-        <h3>Chat History</h3>
+        <h3>YOUR CHATS</h3>
         <div id="chatList"></div>
       </div>
 
+      <!-- Sidebar Settings -->
       <div class="sidebar-bottom">
         <button id="settingsBtn">⚙ Settings</button>
       </div>
+
+      <!-- Close Sidebar -->
+      <button
+        id="closeSidebarBtn"
+        class="close-sidebar"
+        aria-label="Close sidebar">
+        ✕
+      </button>
+
     </aside>
 
+    <!-- Main Content -->
     <main class="main">
+
+      <!-- Top Navigation -->
       <header class="topbar">
-        <button id="menuBtn">☰</button>
+
+        <button
+          id="menuBtn"
+          aria-label="Open sidebar">
+          ☰
+        </button>
+
         <h2>Noble AI</h2>
+
         <span class="status">● Online</span>
+
       </header>
 
-      <section class="messages" id="messages">
+      <!-- Chat Messages -->
+      <section
+        class="messages"
+        id="messages"
+        aria-live="polite">
+
         <div class="welcome" id="welcome">
           <h1>Welcome to Noble AI</h1>
           <p>Your intelligent AI assistant.</p>
         </div>
+
       </section>
 
+      <!-- Suggestion Buttons -->
       <div class="suggestions" id="suggestions">
-        <button class="suggestion">Explain something</button>
-        <button class="suggestion">Write a story</button>
-        <button class="suggestion">Help with coding</button>
+
+        <button class="suggestion">
+          Explain something
+        </button>
+
+        <button class="suggestion">
+          Write a story
+        </button>
+
+        <button class="suggestion">
+          Help with coding
+        </button>
+
       </div>
 
+      <!-- Message Input -->
       <form class="chat-form" id="chatForm">
-        <textarea id="userInput" placeholder="Message Noble AI..." rows="1"></textarea>
-        <button type="submit" id="sendBtn">➤</button>
-        <button type="button" id="stopBtn" hidden>Stop</button>
+
+        <textarea
+          id="userInput"
+          placeholder="Message Noble AI..."
+          rows="1"
+          aria-label="Type your message">
+        </textarea>
+
+        <button
+          type="submit"
+          id="sendBtn"
+          aria-label="Send message">
+          ➤
+        </button>
+
+        <button
+          type="button"
+          id="stopBtn"
+          hidden>
+          Stop
+        </button>
+
       </form>
 
-      <p class="disclaimer">Noble AI can make mistakes. Verify important information.</p>
+      <p class="disclaimer">
+        Noble AI can make mistakes. Verify important information.
+      </p>
+
     </main>
+
   </div>
 
-  <div class="settings-modal" id="settingsModal" hidden>
+  <!-- Settings Modal -->
+  <div
+    class="settings-modal"
+    id="settingsModal"
+    hidden>
+
     <div class="settings-box">
-      <h2>Settings</h2>
 
-      <label for="apiKey">OpenRouter API Key</label>
-      <input id="apiKey" type="password" placeholder="Enter your API key">
+      <h2>⚙ Settings</h2>
 
-      <label for="modelSelect">AI Model</label>
-      <input id="modelSelect" type="text" placeholder="Enter model ID">
+      <label for="apiKey">
+        OpenRouter API Key
+      </label>
 
-      <label for="systemPrompt">AI Instructions</label>
-      <textarea id="systemPrompt" rows="4" placeholder="Set Noble AI's personality..."></textarea>
+      <input
+        id="apiKey"
+        type="password"
+        placeholder="Enter your API key">
 
-      <label for="temperature">Creativity</label>
-      <input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7">
+      <label for="modelSelect">
+        AI Model
+      </label>
+
+      <input
+        id="modelSelect"
+        type="text"
+        placeholder="Enter model ID">
+
+      <label for="systemPrompt">
+        AI Instructions
+      </label>
+
+      <textarea
+        id="systemPrompt"
+        rows="4"
+        placeholder="Set Noble AI's personality...">
+      </textarea>
+
+      <label for="temperature">
+        Creativity
+      </label>
+
+      <input
+        id="temperature"
+        type="number"
+        min="0"
+        max="2"
+        step="0.1"
+        value="0.7">
 
       <div class="settings-actions">
-        <button id="saveSettingsBtn">Save</button>
-        <button id="closeSettingsBtn">Close</button>
+
+        <button id="saveSettingsBtn">
+          Save
+        </button>
+
+        <button id="closeSettingsBtn">
+          Close
+        </button>
+
       </div>
+
     </div>
+
   </div>
 
+  <!-- JavaScript -->
   <script src="script.js"></script>
+
 </body>
 </html>
