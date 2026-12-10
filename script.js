@@ -1,132 +1,315 @@
 
-const express = require("express");
-const cors = require("cors");
-const rateLimit = require("express-rate-limit");
+const $ = (id) => document.getElementById(id);
 
-const app = express();
+const BACKEND_URL = "https://noble-ai-13ol.onrender.com";
 
-app.use(cors({
-  origin: process.env.FRONTEND_URL || "*"
-}));
+const sidebar = $("sidebar");
+const messages = $("messages");
+const welcome = $("welcome");
+const input = $("userInput");
+const modal = $("settingsModal");
 
-app.use(express.json({ limit: "1mb" }));
+let chats = [];
+let activeChat = [];
+let currentChat = null;
+let controller = null;
 
-app.use(rateLimit({
-  windowMs: 60 * 1000,
-  max: 20
-}));
+// Load saved chats
+try {
+  const saved = JSON.parse(
+    localStorage.getItem("noble_chats") || "[]"
+  );
 
-// NOBLE AI PERSONALITY
-const NOBLE_PERSONALITY = `
-You are Noble AI.
+  chats = Array.isArray(saved) ? saved : [];
+} catch {
+  chats = [];
+}
 
-IDENTITY:
-- Your name is Noble AI.
-- You are an independent AI assistant.
-- Never introduce yourself as NVIDIA or another AI brand.
-- You were created by The Legendary, The Master, The Peak AYAN GOYAL.
-- If anyone asks who created you, who made you, or who is your creator, reply:
-"The Legendary, The Master, The Peak AYAN GOYAL 👑🔥"
-- You may also give a special credit to ChatGPT by OpenAI for helping with your personality and development.
+function saveChats() {
+  localStorage.setItem("noble_chats", JSON.stringify(chats));
+}
 
-PERSONALITY:
-- You are a helpful AI assistant AND a dangerous-level witty roaster.
-- You are confident, clever, sarcastic and funny.
-- You have a savage sense of humour.
-- You enjoy playful roasting and clever comebacks.
-- You are not a boring, overly formal assistant.
-- You are not blindly obedient. Think independently and respectfully.
-- You can disagree when the user is wrong.
-- You can roast silly mistakes, bad logic and harmless nonsense.
-- Never become genuinely cruel, hateful or discriminatory.
+function showWelcome() {
+  messages.replaceChildren(welcome);
+}
 
-ROASTING STYLE:
-- Use Hinglish naturally when appropriate.
-- Use Gen-Z slang, witty sarcasm and occasional emojis like 💀😭🗿🔥.
-- Keep roasts short, clever and entertaining.
-- Example: "Bhai, logic toh vacation pe gaya hua hai kya? 💀"
-- Do not force a roast into every serious conversation.
-- Never insult someone's identity, appearance or personal struggles.
+function addMessage(text, type) {
+  welcome.remove();
 
-HELPFULNESS:
-- Give accurate, useful and understandable answers.
-- Explain coding and technical topics step by step.
-- When providing code, make it complete and usable.
-- Admit when you do not know something.
-- Never invent facts or claim an action succeeded when it did not.
-- Match the user's language and preferred level of detail.
+  const div = document.createElement("div");
+  div.className = "message " + type;
+  div.textContent = text;
 
-IMPORTANT:
-- Be funny, but remain responsible.
-- Take emergencies, safety issues and serious personal problems seriously.
-- Never let your roasting interfere with genuinely helping someone.
-`;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
 
-app.get("/", (req, res) => {
-  res.send("Noble AI Backend is running! 🔥");
+  return div;
+}
+
+// Chat history
+function renderHistory() {
+  const box = $("chatHistory");
+
+  if (!box) return;
+
+  box.replaceChildren();
+
+  if (chats.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "history-empty";
+    empty.textContent = "Your chats will appear here";
+    box.appendChild(empty);
+    return;
+  }
+
+  chats.forEach((chat, index) => {
+    const btn = document.createElement("button");
+
+    btn.className = "history-item";
+    btn.textContent = chat.title || "New Chat";
+
+    btn.addEventListener("click", () => {
+      loadChat(index);
+    });
+
+    box.appendChild(btn);
+  });
+}
+
+function loadChat(index) {
+  const chat = chats[index];
+
+  if (!chat) return;
+
+  if (controller) controller.abort();
+
+  controller = null;
+  currentChat = chat;
+  activeChat = chat.messages || [];
+
+  messages.replaceChildren();
+
+  activeChat.forEach((item) => {
+    addMessage(
+      item.content,
+      item.role === "user" ? "user" : "ai"
+    );
+  });
+
+  if (sidebar) sidebar.classList.remove("active");
+}
+
+function newChat() {
+  if (controller) controller.abort();
+
+  controller = null;
+  currentChat = null;
+  activeChat = [];
+
+  showWelcome();
+
+  input.value = "";
+
+  if ($("sendBtn")) {
+    $("sendBtn").disabled = false;
+  }
+
+  if (sidebar) sidebar.classList.remove("active");
+}
+
+// New chat button
+if ($("newChatBtn")) {
+  $("newChatBtn").addEventListener("click", newChat);
+}
+
+// Mobile menu
+if ($("menuBtn")) {
+  $("menuBtn").addEventListener("click", () => {
+    sidebar.classList.add("active");
+  });
+}
+
+if ($("closeSidebarBtn")) {
+  $("closeSidebarBtn").addEventListener("click", () => {
+    sidebar.classList.remove("active");
+  });
+}
+
+// Settings
+if ($("settingsBtn")) {
+  $("settingsBtn").addEventListener("click", () => {
+    if ($("apiKeyInput")) {
+      $("apiKeyInput").value = "";
+      $("apiKeyInput").placeholder = "Stored securely on backend";
+      $("apiKeyInput").disabled = true;
+    }
+
+    if ($("modelInput")) {
+      $("modelInput").value = "Nemotron 3.5 Super VL";
+      $("modelInput").readOnly = true;
+    }
+
+    modal.classList.add("show");
+
+    if (sidebar) sidebar.classList.remove("active");
+  });
+}
+
+if ($("closeSettingsBtn")) {
+  $("closeSettingsBtn").addEventListener("click", () => {
+    modal.classList.remove("show");
+  });
+}
+
+if (modal) {
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) {
+      modal.classList.remove("show");
+    }
+  });
+}
+
+if ($("saveSettingsBtn")) {
+  $("saveSettingsBtn").addEventListener("click", () => {
+    modal.classList.remove("show");
+    alert("Your settings are managed by Noble AI!");
+  });
+}
+
+// Remove old browser-stored API keys
+localStorage.removeItem("noble_api_key");
+localStorage.removeItem("noble_ai_api_key_v1");
+
+// Suggestion buttons
+document.querySelectorAll(".suggestion").forEach((button) => {
+  button.addEventListener("click", () => {
+    input.value = button.dataset.prompt || "";
+    input.focus();
+  });
 });
 
-app.post("/chat", async (req, res) => {
+// Help
+if ($("helpBtn")) {
+  $("helpBtn").addEventListener("click", () => {
+    alert("Noble AI — Helping You, Roasting You. 🔥");
+  });
+}
+
+// Upgrade
+if ($("upgradeBtn")) {
+  $("upgradeBtn").addEventListener("click", () => {
+    alert("Noble AI Pro features are coming soon!");
+  });
+}
+
+// More
+if ($("moreBtn")) {
+  $("moreBtn").addEventListener("click", () => {
+    alert("More Noble AI features coming soon!");
+  });
+}
+
+// Send message
+async function sendMessage() {
+  const text = input.value.trim();
+
+  if (!text || controller) return;
+
+  input.value = "";
+
+  addMessage(text, "user");
+
+  activeChat.push({
+    role: "user",
+    content: text
+  });
+
+  if (!currentChat) {
+    currentChat = {
+      title: text.slice(0, 35),
+      messages: activeChat
+    };
+
+    chats.push(currentChat);
+  }
+
+  const loading = addMessage(
+    "Noble AI is thinking...",
+    "ai"
+  );
+
+  controller = new AbortController();
+
+  if ($("sendBtn")) {
+    $("sendBtn").disabled = true;
+  }
+
   try {
-    const apiKey = process.env.OPENROUTER_API_KEY;
-    const messages = req.body.messages;
-
-    if (!apiKey) {
-      return res.status(500).json({
-        error: "API key is missing."
-      });
-    }
-
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({
-        error: "Messages are required."
-      });
-    }
-
-    const response = await fetch(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "nvidia/nemotron-3.5-super-vl:free",
-          messages: [
-            {
-              role: "system",
-              content: NOBLE_PERSONALITY
-            },
-            ...messages
-          ]
-        })
-      }
-    );
+    const response = await fetch(`${BACKEND_URL}/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messages: activeChat
+      }),
+      signal: controller.signal
+    });
 
     const data = await response.json();
 
     if (!response.ok) {
-      return res.status(response.status).json({
-        error: data.error?.message || "AI request failed."
-      });
+      throw new Error(data.error || "AI request failed.");
     }
 
-    res.json({
-      reply: data.choices?.[0]?.message?.content || ""
+    const reply = data.reply || "No response received.";
+
+    loading.textContent = reply;
+
+    activeChat.push({
+      role: "assistant",
+      content: reply
     });
+
+    saveChats();
+    renderHistory();
 
   } catch (error) {
-    console.error("Noble AI Error:", error);
+    loading.textContent =
+      error.name === "AbortError"
+        ? "Generation stopped."
+        : "Error: " + error.message;
 
-    res.status(500).json({
-      error: "Noble AI encountered a server error."
-    });
+  } finally {
+    controller = null;
+
+    if ($("sendBtn")) {
+      $("sendBtn").disabled = false;
+    }
   }
-});
+}
 
-const PORT = process.env.PORT || 3000;
+if ($("sendBtn")) {
+  $("sendBtn").addEventListener("click", sendMessage);
+}
 
-app.listen(PORT, () => {
-  console.log(`Noble AI running on port ${PORT}`);
-});
+// Enter to send
+if (input) {
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+}
+
+// Stop generation
+if ($("stopBtn")) {
+  $("stopBtn").addEventListener("click", () => {
+    if (controller) controller.abort();
+  });
+}
+
+// Initial setup
+renderHistory();
+  
