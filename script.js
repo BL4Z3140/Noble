@@ -1,5 +1,6 @@
-
-// NOBLE AI - Main JavaScript
+// =====================================
+// NOBLE AI - UPGRADED JAVASCRIPT
+// =====================================
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,50 +13,71 @@ const STORAGE = {
   temp: "noble_ai_temp_v1"
 };
 
-let chats = JSON.parse(localStorage.getItem(STORAGE.chats) || "[]");
+const DEFAULT_MODEL = "openrouter/free";
+
+const DEFAULT_PROMPT =
+  "You are Noble AI, a helpful, friendly and intelligent AI assistant. Reply clearly and naturally.";
+
+let chats = [];
+
+try {
+  chats = JSON.parse(localStorage.getItem(STORAGE.chats) || "[]");
+  if (!Array.isArray(chats)) chats = [];
+} catch {
+  chats = [];
+}
+
 let activeChat = localStorage.getItem(STORAGE.active);
 let controller = null;
 let isGenerating = false;
 
-const DEFAULT_MODEL = "openrouter/free";
-const DEFAULT_PROMPT = "You are Noble AI, a helpful, friendly and intelligent AI assistant. Reply clearly and naturally.";
+// =====================================
+// STORAGE
+// =====================================
 
 function saveChats() {
   localStorage.setItem(STORAGE.chats, JSON.stringify(chats));
   localStorage.setItem(STORAGE.active, activeChat || "");
 }
 
+function getActiveChat() {
+  return chats.find(chat => chat.id === activeChat);
+}
+
 function createChat() {
   const chat = {
-    id: Date.now().toString(),
+    id: Date.now().toString() + Math.random().toString(16).slice(2),
     title: "New Chat",
     messages: []
   };
 
   chats.unshift(chat);
   activeChat = chat.id;
+
   saveChats();
   render();
+
+  $("userInput").focus();
 }
 
-function getActiveChat() {
-  return chats.find(chat => chat.id === activeChat);
-}
+// =====================================
+// RENDER MESSAGES
+// =====================================
 
 function render() {
-  const chat = getActiveChat();
   const messages = $("messages");
   const welcome = $("welcome");
+  const chat = getActiveChat();
 
-  messages.innerHTML = "";
+  messages.replaceChildren();
 
   if (!chat || chat.messages.length === 0) {
-    if (welcome) {
-      messages.appendChild(welcome);
-    }
+    if (welcome) messages.appendChild(welcome);
   } else {
     chat.messages.forEach(message => {
       const bubble = document.createElement("div");
+
+      bubble.textContent = message.content;
 
       bubble.style.cssText = `
         max-width: 85%;
@@ -66,53 +88,83 @@ function render() {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
         margin-bottom: 12px;
+        animation: messageAppear 0.25s ease;
         ${message.role === "user"
-          ? "background:#6541b5; color:white; margin-left:auto;"
-          : "background:#20202d; color:#f4f4f8; margin-right:auto;"}
+          ? "background:#6541b5;color:white;margin-left:auto;"
+          : "background:#20202d;color:#f4f4f8;margin-right:auto;"}
       `;
 
-      bubble.textContent = message.content;
       messages.appendChild(bubble);
     });
   }
 
   renderChatList();
+
   messages.scrollTop = messages.scrollHeight;
 }
 
+// =====================================
+// CHAT HISTORY
+// =====================================
+
 function renderChatList() {
   const list = $("chatList");
-  list.innerHTML = "";
+  list.replaceChildren();
 
   chats.forEach(chat => {
     const button = document.createElement("button");
+
     button.textContent = chat.title;
-    button.style.background =
-      chat.id === activeChat ? "#29243a" : "transparent";
+    button.title = chat.title;
+
+    if (chat.id === activeChat) {
+      button.style.background = "#29243a";
+      button.style.color = "white";
+    }
 
     button.addEventListener("click", () => {
+      if (isGenerating) {
+        controller?.abort();
+      }
+
       activeChat = chat.id;
       saveChats();
       render();
+      closeSidebar();
     });
 
     list.appendChild(button);
   });
 }
 
-function addMessage(role, content) {
-  const chat = getActiveChat();
+// =====================================
+// ADD MESSAGE
+// =====================================
+
+function addMessage(chatId, role, content) {
+  const chat = chats.find(item => item.id === chatId);
+
   if (!chat) return;
 
-  chat.messages.push({ role, content });
+  chat.messages.push({
+    role,
+    content
+  });
 
   if (chat.messages.length === 1 && role === "user") {
-    chat.title = content.slice(0, 25) || "New Chat";
+    chat.title = content.slice(0, 30);
   }
 
   saveChats();
-  render();
+
+  if (chatId === activeChat) {
+    render();
+  }
 }
+
+// =====================================
+// SEND MESSAGE
+// =====================================
 
 async function sendMessage(text) {
   const message = text.trim();
@@ -123,6 +175,7 @@ async function sendMessage(text) {
 
   if (!apiKey) {
     alert("Please add your OpenRouter API key in Settings first.");
+    $("settingsBtn").click();
     return;
   }
 
@@ -130,10 +183,14 @@ async function sendMessage(text) {
     createChat();
   }
 
-  addMessage("user", message);
+  const chatId = activeChat;
+
+  addMessage(chatId, "user", message);
+
   $("userInput").value = "";
 
-  const chat = getActiveChat();
+  const chat = chats.find(item => item.id === chatId);
+
   const systemPrompt =
     localStorage.getItem(STORAGE.prompt) || DEFAULT_PROMPT;
 
@@ -145,31 +202,56 @@ async function sendMessage(text) {
   );
 
   isGenerating = true;
+
   $("sendBtn").disabled = true;
   $("stopBtn").hidden = false;
 
   controller = new AbortController();
+
+  const loading = document.createElement("div");
+
+  loading.textContent = "Noble AI is thinking...";
+
+  loading.style.cssText = `
+    color:#a78bfa;
+    padding:12px;
+    animation:fadeIn 0.3s ease;
+  `;
+
+  $("messages").appendChild(loading);
 
   try {
     const response = await fetch(
       "https://openrouter.ai/api/v1/chat/completions",
       {
         method: "POST",
+
         headers: {
           "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
+
         body: JSON.stringify({
-          model,
+          model: model,
+
           messages: [
-            { role: "system", content: systemPrompt },
+            {
+              role: "system",
+              content: systemPrompt
+            },
+
             ...chat.messages.map(item => ({
               role: item.role,
               content: item.content
             }))
           ],
-          temperature: Math.max(0, Math.min(2, temperature))
+
+          temperature: Math.max(
+            0,
+            Math.min(2, temperature)
+          )
         }),
+
         signal: controller.signal
       }
     );
@@ -178,40 +260,55 @@ async function sendMessage(text) {
 
     if (!response.ok) {
       throw new Error(
-        data.error?.message || `API error: ${response.status}`
+        data.error?.message || `API Error: ${response.status}`
       );
     }
 
     const reply = data.choices?.[0]?.message?.content;
 
     if (!reply) {
-      throw new Error("The AI returned an empty response.");
+      throw new Error("AI returned an empty response.");
     }
 
-    addMessage("assistant", reply);
+    addMessage(chatId, "assistant", reply);
 
   } catch (error) {
+
     if (error.name === "AbortError") {
-      addMessage("assistant", "Generation stopped.");
+      addMessage(chatId, "assistant", "Generation stopped.");
     } else {
-      addMessage("assistant", "Error: " + error.message);
+      addMessage(
+        chatId,
+        "assistant",
+        "Something went wrong: " + error.message
+      );
     }
+
   } finally {
+
+    loading.remove();
+
     isGenerating = false;
     controller = null;
+
     $("sendBtn").disabled = false;
     $("stopBtn").hidden = true;
+
   }
 }
 
-// Send message
+// =====================================
+// CHAT FORM
+// =====================================
 
 $("chatForm").addEventListener("submit", event => {
   event.preventDefault();
+
   sendMessage($("userInput").value);
 });
 
-// Enter to send, Shift + Enter for new line
+// Enter to send
+// Shift + Enter for a new line
 
 $("userInput").addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
@@ -220,33 +317,70 @@ $("userInput").addEventListener("keydown", event => {
   }
 });
 
-// New chat
+// =====================================
+// NEW CHAT
+// =====================================
 
 $("newChatBtn").addEventListener("click", () => {
   if (isGenerating) {
     controller?.abort();
   }
+
   createChat();
+  closeSidebar();
 });
 
-// Stop generation
+// =====================================
+// STOP GENERATION
+// =====================================
 
 $("stopBtn").addEventListener("click", () => {
-  if (controller) controller.abort();
+  if (controller) {
+    controller.abort();
+  }
 });
 
-// Settings
+// =====================================
+// SIDEBAR OPEN / CLOSE
+// =====================================
+
+function openSidebar() {
+  $("sidebar").classList.add("active");
+}
+
+function closeSidebar() {
+  $("sidebar").classList.remove("active");
+}
+
+$("menuBtn").addEventListener("click", () => {
+  $("sidebar").classList.toggle("active");
+});
+
+$("closeSidebarBtn").addEventListener("click", () => {
+  closeSidebar();
+});
+
+// =====================================
+// SETTINGS
+// =====================================
 
 $("settingsBtn").addEventListener("click", () => {
-  $("apiKey").value = localStorage.getItem(STORAGE.key) || "";
+
+  $("apiKey").value =
+    localStorage.getItem(STORAGE.key) || "";
+
   $("modelSelect").value =
     localStorage.getItem(STORAGE.model) || DEFAULT_MODEL;
+
   $("systemPrompt").value =
     localStorage.getItem(STORAGE.prompt) || DEFAULT_PROMPT;
+
   $("temperature").value =
     localStorage.getItem(STORAGE.temp) || "0.7";
 
   $("settingsModal").hidden = false;
+
+  closeSidebar();
 });
 
 $("closeSettingsBtn").addEventListener("click", () => {
@@ -254,40 +388,84 @@ $("closeSettingsBtn").addEventListener("click", () => {
 });
 
 $("saveSettingsBtn").addEventListener("click", () => {
-  localStorage.setItem(STORAGE.key, $("apiKey").value.trim());
-  localStorage.setItem(STORAGE.model,
-    $("modelSelect").value.trim() || DEFAULT_MODEL);
-  localStorage.setItem(STORAGE.prompt,
-    $("systemPrompt").value.trim() || DEFAULT_PROMPT);
-  localStorage.setItem(STORAGE.temp,
-    $("temperature").value || "0.7");
+
+  const apiKey = $("apiKey").value.trim();
+
+  const model = $("modelSelect").value.trim();
+  const prompt = $("systemPrompt").value.trim();
+
+  const temperature = Number($("temperature").value);
+
+  if (!Number.isFinite(temperature) ||
+      temperature < 0 ||
+      temperature > 2) {
+    alert("Creativity must be between 0 and 2.");
+    return;
+  }
+
+  localStorage.setItem(STORAGE.key, apiKey);
+
+  localStorage.setItem(
+    STORAGE.model,
+    model || DEFAULT_MODEL
+  );
+
+  localStorage.setItem(
+    STORAGE.prompt,
+    prompt || DEFAULT_PROMPT
+  );
+
+  localStorage.setItem(
+    STORAGE.temp,
+    String(temperature)
+  );
 
   $("settingsModal").hidden = true;
-  alert("Settings saved successfully!");
+
+  alert("Noble AI settings saved successfully!");
 });
 
-// Mobile sidebar
+// Close settings when clicking outside the box
 
-$("menuBtn").addEventListener("click", () => {
-  $("sidebar").classList.toggle("active");
+$("settingsModal").addEventListener("click", event => {
+  if (event.target === $("settingsModal")) {
+    $("settingsModal").hidden = true;
+  }
 });
 
-// Suggestion buttons
+// =====================================
+// SUGGESTIONS
+// =====================================
 
 document.querySelectorAll(".suggestion").forEach(button => {
+
   button.addEventListener("click", () => {
-    $("userInput").value = button.textContent;
+
+    $("userInput").value = button.textContent.trim();
+
     $("userInput").focus();
+
   });
+
 });
 
-// Start Noble AI
+// =====================================
+// INITIALIZE NOBLE AI
+// =====================================
 
 if (chats.length === 0) {
+
   createChat();
+
 } else {
+
   if (!chats.some(chat => chat.id === activeChat)) {
     activeChat = chats[0].id;
   }
+
   render();
+
 }
+
+console.log("Noble AI initialized successfully!");
+        
