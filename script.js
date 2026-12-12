@@ -4,365 +4,238 @@ const $ = (id) => document.getElementById(id);
 const BACKEND_URL = "https://noble-ai-13ol.onrender.com";
 
 const sidebar = $("sidebar");
-const messages = $("messages");
+const messagesBox = $("messages");
 const welcome = $("welcome");
 const input = $("userInput");
-const modal = $("settingsModal");
-const historyBox = $("chatHistory");
-const historySearch = $("historySearch");
+const fileInput = $("fileInput");
+const filePreview = $("filePreview");
 
 let chats = [];
 let activeChat = [];
 let currentChat = null;
-let controller = null;
-
 let selectedFiles = [];
+
+let controller = null;
+let isGenerating = false;
+
+let voiceActive = false;
+let isMuted = false;
 let recognition = null;
 let isListening = false;
-let speechEnabled = true;
-let currentUtterance = null;
+let isSpeaking = false;
+let speechQueue = false;
 
-// Load saved chats
-try {
-  const saved = JSON.parse(localStorage.getItem("noble_chats") || "[]");
-  chats = Array.isArray(saved) ? saved : [];
-} catch {
-  chats = [];
-}
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+/* ---------------------------
+   CHAT STORAGE
+--------------------------- */
 
 function saveChats() {
   try {
     localStorage.setItem("noble_chats", JSON.stringify(chats));
   } catch (error) {
-    console.error(error);
-    alert("Chat storage is full or unavailable.");
+    console.error("Chat save error:", error);
   }
 }
 
-function showWelcome() {
-  messages.replaceChildren(welcome);
+function loadChats() {
+  try {
+    chats = JSON.parse(localStorage.getItem("noble_chats") || "[]");
+    if (!Array.isArray(chats)) chats = [];
+  } catch {
+    chats = [];
+  }
+
+  renderHistory();
 }
 
-function addMessage(text, type) {
-  welcome.remove();
-
-  const div = document.createElement("div");
-  div.className = "message " + type;
-  div.textContent = text;
-
-  messages.appendChild(div);
-  messages.scrollTop = messages.scrollHeight;
-
-  return div;
-}
-
-// Chat history
 function renderHistory() {
-  if (!historyBox) return;
+  const box = $("chatHistory");
+  box.replaceChildren();
 
-  historyBox.replaceChildren();
-
-  const query = historySearch
-    ? historySearch.value.trim().toLowerCase()
-    : "";
-
-  const filtered = chats
-    .map((chat, index) => ({ chat, index }))
-    .filter(({ chat }) => {
-      const title = (chat.title || "New Chat").toLowerCase();
-      const content = (chat.messages || [])
-        .map(message => message.content || "")
-        .join(" ")
-        .toLowerCase();
-
-      return title.includes(query) || content.includes(query);
-    });
-
-  if (!filtered.length) {
-    const empty = document.createElement("p");
-    empty.className = "history-empty";
-    empty.textContent = query
-      ? "No matching conversations found."
-      : "Your chats will appear here";
-
-    historyBox.appendChild(empty);
+  if (!chats.length) {
+    box.innerHTML = '<div class="history-empty">No conversations yet</div>';
     return;
   }
 
-  filtered.forEach(({ chat, index }) => {
+  chats.forEach((chat) => {
     const row = document.createElement("div");
     row.className = "history-row";
 
-    const openBtn = document.createElement("button");
-    openBtn.className = "history-item";
-    openBtn.textContent = chat.title || "New Chat";
+    const item = document.createElement("button");
+    item.className = "history-item";
+    item.textContent = chat.title || "New Chat";
+    item.onclick = () => loadChat(chat.id);
 
-    openBtn.addEventListener("click", () => loadChat(index));
+    const remove = document.createElement("button");
+    remove.className = "history-action";
+    remove.textContent = "×";
+    remove.title = "Delete chat";
 
-    const renameBtn = document.createElement("button");
-    renameBtn.className = "history-action";
-    renameBtn.textContent = "✎";
+    remove.onclick = () => {
+      chats = chats.filter((c) => c.id !== chat.id);
 
-    renameBtn.addEventListener("click", () => {
-      const name = prompt("Enter new chat name:", chat.title || "New Chat");
-
-      if (name === null) return;
-
-      const clean = name.trim();
-
-      if (!clean) {
-        alert("Chat name cannot be empty.");
-        return;
-      }
-
-      chat.title = clean.slice(0, 60);
-      saveChats();
-      renderHistory();
-    });
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.className = "history-action";
-    deleteBtn.textContent = "×";
-
-    deleteBtn.addEventListener("click", () => {
-      if (!confirm(`Delete "${chat.title || "New Chat"}"?`)) return;
-
-      const wasActive = currentChat === chat;
-
-      chats.splice(index, 1);
-
-      if (wasActive) {
-        currentChat = null;
-        activeChat = [];
-        showWelcome();
+      if (currentChat === chat.id) {
+        newChat();
       }
 
       saveChats();
       renderHistory();
-    });
+    };
 
-    row.append(openBtn, renameBtn, deleteBtn);
-    historyBox.appendChild(row);
+    row.append(item, remove);
+    box.appendChild(row);
   });
 }
 
-if (historySearch) {
-  historySearch.addEventListener("input", renderHistory);
+function createChat() {
+  const id = Date.now().toString();
+
+  const chat = {
+    id,
+    title: "New Chat",
+    messages: []
+  };
+
+  chats.unshift(chat);
+  currentChat = id;
+  activeChat = chat.messages;
+
+  saveChats();
+  renderHistory();
+
+  return chat;
 }
 
-function stopSpeech() {
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
+function ensureChat() {
+  if (currentChat) {
+    const existing = chats.find((c) => c.id === currentChat);
+
+    if (existing) {
+      activeChat = existing.messages;
+      return existing;
+    }
   }
 
-  currentUtterance = null;
+  return createChat();
 }
 
-function loadChat(index) {
-  const chat = chats[index];
+function loadChat(id) {
+  stopGeneration();
+  stopSpeaking();
+
+  const chat = chats.find((c) => c.id === id);
   if (!chat) return;
 
-  if (controller) controller.abort();
-
-  stopSpeech();
-  stopListening();
-
-  controller = null;
-  currentChat = chat;
+  currentChat = id;
   activeChat = chat.messages || [];
 
-  messages.replaceChildren();
+  messagesBox.replaceChildren();
 
-  if (!activeChat.length) {
-    showWelcome();
-  } else {
-    activeChat.forEach(message => {
-      addMessage(
-        message.content,
-        message.role === "user" ? "user" : "ai"
-      );
-    });
-  }
+  activeChat.forEach((message) => {
+    addMessage(message.content, message.role, false);
+  });
 
-  if (sidebar) sidebar.classList.remove("active");
+  closeSidebar();
 }
 
 function newChat() {
-  if (controller) controller.abort();
+  stopGeneration();
+  stopSpeaking();
+  stopVoiceMode();
 
-  stopSpeech();
-  stopListening();
-
-  controller = null;
   currentChat = null;
   activeChat = [];
-
   selectedFiles = [];
+
   renderFilePreview();
+  input.value = "";
 
-  showWelcome();
-
-  if (input) input.value = "";
-
-  if (sidebar) sidebar.classList.remove("active");
+  messagesBox.replaceChildren(welcome);
+  renderHistory();
 }
 
-if ($("newChatBtn")) {
-  $("newChatBtn").addEventListener("click", newChat);
-}
+/* ---------------------------
+   MESSAGE DISPLAY
+--------------------------- */
 
-// Sidebar
-if ($("menuBtn")) {
-  $("menuBtn").addEventListener("click", () => {
-    sidebar.classList.add("active");
-  });
-}
-
-if ($("closeSidebarBtn")) {
-  $("closeSidebarBtn").addEventListener("click", () => {
-    sidebar.classList.remove("active");
-  });
-}
-
-// Settings
-if ($("settingsBtn")) {
-  $("settingsBtn").addEventListener("click", () => {
-    if ($("apiKeyInput")) {
-      $("apiKeyInput").value = "";
-      $("apiKeyInput").placeholder = "Stored securely on backend";
-      $("apiKeyInput").disabled = true;
-    }
-
-    if ($("modelInput")) {
-      $("modelInput").value = "Nemotron 3.5 Super VL";
-      $("modelInput").readOnly = true;
-    }
-
-    if (modal) modal.classList.add("show");
-    if (sidebar) sidebar.classList.remove("active");
-  });
-}
-
-if ($("closeSettingsBtn")) {
-  $("closeSettingsBtn").addEventListener("click", () => {
-    if (modal) modal.classList.remove("show");
-  });
-}
-
-if (modal) {
-  modal.addEventListener("click", event => {
-    if (event.target === modal) {
-      modal.classList.remove("show");
-    }
-  });
-}
-
-if ($("saveSettingsBtn")) {
-  $("saveSettingsBtn").addEventListener("click", () => {
-    if (modal) modal.classList.remove("show");
-    alert("Your settings are managed by Noble AI!");
-  });
-}
-
-localStorage.removeItem("noble_api_key");
-localStorage.removeItem("noble_ai_api_key_v1");
-
-// Suggestions
-document.querySelectorAll(".suggestion").forEach(button => {
-  button.addEventListener("click", () => {
-    input.value = button.dataset.prompt || "";
-    input.focus();
-  });
-});
-
-// Help
-if ($("helpBtn")) {
-  $("helpBtn").addEventListener("click", () => {
-    alert("Noble AI — Helping You, Roasting You. 🔥");
-  });
-}
-
-if ($("upgradeBtn")) {
-  $("upgradeBtn").addEventListener("click", () => {
-    alert("Noble AI Pro features are coming soon!");
-  });
-}
-
-if ($("moreBtn")) {
-  $("moreBtn").addEventListener("click", () => {
-    alert("More Noble AI features coming soon!");
-  });
-}
-
-// FILE ATTACHMENTS
-function setupAttachments() {
-  const picker = $("fileInput");
-  const attachBtn = $("attachBtn");
-
-  if (!picker || !attachBtn) {
-    console.warn("Attachment controls are not available yet.");
-    return;
+function addMessage(text, role, save = true) {
+  if (welcome.parentNode) {
+    welcome.remove();
   }
 
-  picker.addEventListener("change", () => {
-    const files = Array.from(picker.files || []);
+  const message = document.createElement("div");
+  message.className = `message ${role}`;
+  message.textContent = text;
 
-    for (const file of files) {
-      const allowed = [
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-        "application/pdf",
-        "text/plain"
-      ];
+  messagesBox.appendChild(message);
+  messagesBox.scrollTop = messagesBox.scrollHeight;
 
-      if (!allowed.includes(file.type)) {
-        alert(`${file.name}: Unsupported file type.`);
-        continue;
-      }
+  if (save) {
+    const chat = ensureChat();
 
-      if (file.size > 8 * 1024 * 1024) {
-        alert(`${file.name}: File must be 8 MB or smaller.`);
-        continue;
-      }
+    activeChat.push({
+      role: role === "ai" ? "assistant" : "user",
+      content: text
+    });
 
-      if (selectedFiles.length >= 5) {
-        alert("Maximum 5 files per message.");
-        break;
-      }
-
-      if (!selectedFiles.some(item =>
-        item.name === file.name &&
-        item.size === file.size
-      )) {
-        selectedFiles.push(file);
-      }
+    if (role === "user" && chat.title === "New Chat") {
+      chat.title = text.slice(0, 35) || "New Chat";
     }
 
-    picker.value = "";
-    renderFilePreview();
-  });
+    chat.messages = activeChat;
 
-  attachBtn.addEventListener("click", () => picker.click());
+    saveChats();
+    renderHistory();
+  }
+
+  return message;
+}
+
+/* ---------------------------
+   FILE ATTACHMENTS
+--------------------------- */
+
+function openFilePicker() {
+  fileInput.click();
+}
+
+function addFiles(files) {
+  const allowed = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf",
+    "text/plain"
+  ];
+
+  for (const file of files) {
+    if (!allowed.includes(file.type)) {
+      alert(`Unsupported file: ${file.name}`);
+      continue;
+    }
+
+    if (file.size > 8 * 1024 * 1024) {
+      alert(`${file.name} is larger than 8 MB.`);
+      continue;
+    }
+
+    if (selectedFiles.length >= 5) {
+      alert("Maximum 5 files allowed.");
+      break;
+    }
+
+    selectedFiles.push(file);
+  }
+
+  renderFilePreview();
 }
 
 function renderFilePreview() {
-  let preview = $("filePreview");
-
-  if (!preview) {
-    preview = document.createElement("div");
-    preview.id = "filePreview";
-
-    const composer = document.querySelector(".composer");
-
-    if (composer) {
-      composer.prepend(preview);
-    } else {
-      return;
-    }
-  }
-
-  preview.replaceChildren();
+  filePreview.replaceChildren();
 
   selectedFiles.forEach((file, index) => {
     const item = document.createElement("div");
@@ -372,270 +245,566 @@ function renderFilePreview() {
     name.textContent = file.name;
 
     const remove = document.createElement("button");
-    remove.type = "button";
     remove.textContent = "×";
-    remove.setAttribute("aria-label", "Remove " + file.name);
+    remove.title = "Remove attachment";
 
-    remove.addEventListener("click", () => {
+    remove.onclick = () => {
       selectedFiles.splice(index, 1);
       renderFilePreview();
-    });
+    };
 
     item.append(name, remove);
-    preview.appendChild(item);
+    filePreview.appendChild(item);
   });
 }
 
-// VOICE INPUT
-function setupVoice() {
-  const micBtn = $("micBtn");
+fileInput.addEventListener("change", () => {
+  addFiles(Array.from(fileInput.files || []));
+  fileInput.value = "";
+});
 
-  if (!micBtn) {
-    console.warn("Microphone button is not available yet.");
+/* ---------------------------
+   SEND MESSAGE
+--------------------------- */
+
+async function sendMessage(textOverride = null) {
+  const text = (
+    textOverride !== null
+      ? textOverride
+      : input.value
+  ).trim();
+
+  if ((!text && selectedFiles.length === 0) || isGenerating) {
     return;
   }
 
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+  const chat = ensureChat();
 
+  const outgoingFiles = [...selectedFiles];
+  selectedFiles = [];
+  renderFilePreview();
+
+  if (textOverride === null) {
+    input.value = "";
+  }
+
+  addMessage(
+    text || "Please analyze my attached file.",
+    "user"
+  );
+
+  $("sendBtn").hidden = true;
+  $("stopBtn").hidden = false;
+
+  isGenerating = true;
+  controller = new AbortController();
+
+  setAvatarExpression("thinking");
+  setVoiceCaption("Noble is thinking...");
+
+  try {
+    const formData = new FormData();
+
+    formData.append(
+      "messages",
+      JSON.stringify(activeChat.slice(-30))
+    );
+
+    outgoingFiles.forEach((file) => {
+      formData.append("files", file);
+    });
+
+    const response = await fetch(
+      `${BACKEND_URL}/chat`,
+      {
+        method: "POST",
+        body: formData,
+        signal: controller.signal
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Request failed.");
+    }
+
+    const reply =
+      typeof data.reply === "string"
+        ? data.reply
+        : "I couldn't generate a response.";
+
+    addMessage(reply, "ai");
+
+    setAvatarExpression(getExpression(reply));
+
+    if (voiceActive) {
+      speakReply(reply);
+    } else {
+      setVoiceCaption("I'm listening. Talk to me.");
+      setAvatarExpression("idle");
+    }
+
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      addMessage(
+        `Error: ${error.message || "Something went wrong."}`,
+        "ai"
+      );
+
+      setVoiceCaption("Something went wrong.");
+      setAvatarExpression("sad");
+    }
+
+  } finally {
+    isGenerating = false;
+    controller = null;
+
+    $("sendBtn").hidden = false;
+    $("stopBtn").hidden = true;
+
+    if (voiceActive && !isSpeaking) {
+      setAvatarExpression("listening");
+      restartRecognition();
+    }
+  }
+}
+
+/* ---------------------------
+   STOP GENERATION
+--------------------------- */
+
+function stopGeneration() {
+  if (controller) {
+    controller.abort();
+    controller = null;
+  }
+
+  isGenerating = false;
+
+  $("sendBtn").hidden = false;
+  $("stopBtn").hidden = true;
+
+  stopSpeaking();
+
+  if (voiceActive) {
+    setVoiceCaption("I'm listening.");
+    setAvatarExpression("listening");
+    restartRecognition();
+  }
+}
+
+/* ---------------------------
+   VOICE MODE
+--------------------------- */
+
+function startVoiceMode() {
   if (!SpeechRecognition) {
-    micBtn.disabled = true;
-    micBtn.title = "Speech recognition is not supported in this browser.";
+    alert(
+      "Voice recognition is not supported in this browser. Try Chrome."
+    );
     return;
   }
 
+  voiceActive = true;
+  isMuted = false;
+
+  $("voiceOverlay").classList.add("active");
+  $("voiceOverlay").setAttribute("aria-hidden", "false");
+
+  $("muteBtn").classList.remove("muted");
+  $("muteBtn").querySelector("span").textContent = "🎙";
+  $("muteBtn").querySelector("small").textContent = "Mute";
+
+  setVoiceCaption("I'm listening. Talk to me.");
+  setVoiceStatus("Listening");
+  setAvatarExpression("listening");
+
+  createRecognition();
+  startRecognition();
+}
+
+function stopVoiceMode() {
+  voiceActive = false;
+  isMuted = false;
+
+  stopRecognition();
+  stopSpeaking();
+
+  $("voiceOverlay").classList.remove("active");
+  $("voiceOverlay").setAttribute("aria-hidden", "true");
+
+  setAvatarExpression("idle");
+}
+
+function toggleMute() {
+  if (!voiceActive) return;
+
+  isMuted = !isMuted;
+
+  const button = $("muteBtn");
+
+  button.classList.toggle("muted", isMuted);
+  button.querySelector("span").textContent =
+    isMuted ? "🔇" : "🎙";
+
+  button.querySelector("small").textContent =
+    isMuted ? "Unmute" : "Mute";
+
+  if (isMuted) {
+    stopRecognition();
+    stopSpeaking();
+    setVoiceStatus("Muted");
+    setVoiceCaption("Microphone muted.");
+    setAvatarExpression("idle");
+  } else {
+    setVoiceStatus("Listening");
+    setVoiceCaption("I'm listening. Talk to me.");
+    setAvatarExpression("listening");
+    startRecognition();
+  }
+}
+
+/* ---------------------------
+   SPEECH RECOGNITION
+--------------------------- */
+
+function createRecognition() {
   recognition = new SpeechRecognition();
-  recognition.continuous = false;
-  recognition.interimResults = true;
+
   recognition.lang = "en-IN";
+  recognition.continuous = true;
+  recognition.interimResults = true;
 
   recognition.onstart = () => {
     isListening = true;
-    micBtn.classList.add("recording");
-    micBtn.textContent = "⏹";
-    micBtn.title = "Stop listening";
+
+    if (voiceActive && !isMuted && !isSpeaking) {
+      setVoiceStatus("Listening");
+      setAvatarExpression("listening");
+    }
   };
 
-  recognition.onresult = event => {
+  recognition.onresult = (event) => {
     let finalText = "";
-    let interimText = "";
 
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const transcript = event.results[i][0].transcript;
+    for (
+      let i = event.resultIndex;
+      i < event.results.length;
+      i++
+    ) {
+      const result = event.results[i];
 
-      if (event.results[i].isFinal) {
-        finalText += transcript;
-      } else {
-        interimText += transcript;
+      if (result.isFinal) {
+        finalText += result[0].transcript + " ";
       }
     }
 
-    if (finalText && input) {
-      input.value = (input.value + " " + finalText).trim();
-    }
+    finalText = finalText.trim();
 
-    micBtn.title = interimText || "Listening...";
+    if (finalText && voiceActive && !isMuted) {
+      stopRecognition();
+      sendMessage(finalText);
+    }
   };
 
-  recognition.onerror = event => {
-    console.error("Voice recognition:", event.error);
+  recognition.onerror = (event) => {
+    console.error("Recognition error:", event.error);
 
     if (event.error === "not-allowed") {
-      alert("Microphone permission denied. Please allow microphone access.");
+      setVoiceCaption("Please allow microphone permission.");
+      setVoiceStatus("Permission needed");
     }
   };
 
   recognition.onend = () => {
     isListening = false;
-    micBtn.classList.remove("recording");
-    micBtn.textContent = "🎙";
-    micBtn.title = "Start voice input";
+
+    if (voiceActive && !isMuted && !isSpeaking && !isGenerating) {
+      restartRecognition();
+    }
   };
-
-  micBtn.addEventListener("click", () => {
-    if (isListening) {
-      stopListening();
-      return;
-    }
-
-    try {
-      recognition.start();
-    } catch (error) {
-      console.error(error);
-    }
-  });
 }
 
-function stopListening() {
-  if (recognition && isListening) {
-    recognition.stop();
+function startRecognition() {
+  if (!recognition || !voiceActive || isMuted || isListening) {
+    return;
+  }
+
+  try {
+    recognition.start();
+  } catch (error) {
+    console.warn("Recognition start:", error.message);
   }
 }
 
-// VOICE OUTPUT
-function speakReply(text) {
-  if (!speechEnabled || !("speechSynthesis" in window)) return;
+function stopRecognition() {
+  if (!recognition) return;
 
-  stopSpeech();
+  try {
+    recognition.stop();
+  } catch (error) {
+    console.warn(error);
+  }
+
+  isListening = false;
+}
+
+function restartRecognition() {
+  if (!voiceActive || isMuted || isSpeaking || isGenerating) {
+    return;
+  }
+
+  if (!recognition) {
+    createRecognition();
+  }
+
+  if (!isListening) {
+    startRecognition();
+  }
+}
+
+/* ---------------------------
+   VOICE OUTPUT
+--------------------------- */
+
+function speakReply(text) {
+  if (!("speechSynthesis" in window) || !voiceActive || isMuted) {
+    return;
+  }
+
+  stopRecognition();
+
+  speechQueue = true;
+  isSpeaking = true;
+
+  setVoiceStatus("Speaking");
+  setVoiceCaption("Noble AI is speaking...");
+  setAvatarExpression("speaking");
 
   const utterance = new SpeechSynthesisUtterance(text);
 
-  utterance.lang = /[\u0900-\u097F]/.test(text)
-    ? "hi-IN"
-    : "en-IN";
-
+  utterance.lang = "en-IN";
   utterance.rate = 1;
-  utterance.pitch = 1;
+  utterance.pitch = 1.05;
+  utterance.volume = 1;
 
-  currentUtterance = utterance;
-  window.speechSynthesis.speak(utterance);
-}
+  const voices = speechSynthesis.getVoices();
 
-function setupVoiceOutput() {
-  const voiceBtn = $("voiceToggleBtn");
-
-  if (!voiceBtn) return;
-
-  voiceBtn.addEventListener("click", () => {
-    speechEnabled = !speechEnabled;
-
-    if (!speechEnabled) stopSpeech();
-
-    voiceBtn.textContent = speechEnabled ? "🔊" : "🔇";
-    voiceBtn.title = speechEnabled
-      ? "Voice replies enabled"
-      : "Voice replies disabled";
-  });
-}
-
-// SEND MESSAGE
-async function sendMessage() {
-  const text = input.value.trim();
-
-  if ((!text && selectedFiles.length === 0) || controller) return;
-
-  stopListening();
-  stopSpeech();
-
-  const filesToSend = [...selectedFiles];
-
-  input.value = "";
-  selectedFiles = [];
-  renderFilePreview();
-
-  const displayText = text ||
-    filesToSend.map(file => file.name).join(", ");
-
-  addMessage(
-    displayText +
-    (filesToSend.length
-      ? "\n📎 " + filesToSend.map(file => file.name).join(", ")
-      : ""),
-    "user"
+  const selectedVoice = voices.find(
+    (voice) =>
+      voice.lang.toLowerCase() === "en-in"
   );
 
-  activeChat.push({
-    role: "user",
-    content: displayText
-  });
-
-  if (!currentChat) {
-    currentChat = {
-      title: (text || "File attachment").slice(0, 35),
-      messages: activeChat
-    };
-
-    chats.push(currentChat);
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
   }
 
-  saveChats();
-  renderHistory();
+  utterance.onstart = () => {
+    isSpeaking = true;
+    setAvatarExpression("speaking");
+  };
 
-  const loading = addMessage("Noble AI is thinking...", "ai");
+  utterance.onend = () => {
+    finishSpeaking();
+  };
 
-  const requestController = new AbortController();
-  controller = requestController;
+  utterance.onerror = (event) => {
+    console.error("Speech error:", event.error);
+    finishSpeaking();
+  };
 
-  const sendBtn = $("sendBtn");
+  speechSynthesis.speak(utterance);
+}
 
-  if (sendBtn) sendBtn.disabled = true;
+function finishSpeaking() {
+  isSpeaking = false;
+  speechQueue = false;
 
-  try {
-    const formData = new FormData();
+  if (!voiceActive) return;
 
-    formData.append("messages", JSON.stringify(activeChat));
+  setVoiceStatus(isMuted ? "Muted" : "Listening");
+  setVoiceCaption("I'm listening. Talk to me.");
+  setAvatarExpression(isMuted ? "idle" : "listening");
 
-    filesToSend.forEach(file => {
-      formData.append("files", file);
-    });
+  restartRecognition();
+}
 
-    const response = await fetch(`${BACKEND_URL}/chat`, {
-      method: "POST",
-      body: formData,
-      signal: requestController.signal
-    });
+function stopSpeaking() {
+  if ("speechSynthesis" in window) {
+    speechSynthesis.cancel();
+  }
 
-    const data = await response.json();
+  isSpeaking = false;
+  speechQueue = false;
+}
 
-    if (!response.ok) {
-      throw new Error(data.error || "AI request failed.");
-    }
+/* ---------------------------
+   AVATAR EXPRESSIONS
+--------------------------- */
 
-    const reply = data.reply || "No response received.";
+function setAvatarExpression(expression) {
+  const avatar = $("nobleAvatar");
 
-    loading.textContent = reply;
+  avatar.classList.remove(
+    "idle",
+    "speaking",
+    "listening",
+    "happy",
+    "thinking",
+    "sad"
+  );
 
-    activeChat.push({
-      role: "assistant",
-      content: reply
-    });
+  avatar.classList.add(expression);
+}
 
-    saveChats();
-    renderHistory();
+function getExpression(text) {
+  const lower = text.toLowerCase();
 
-    speakReply(reply);
+  if (
+    lower.includes("sorry") ||
+    lower.includes("unfortunately")
+  ) {
+    return "sad";
+  }
 
-  } catch (error) {
-    loading.textContent =
-      error.name === "AbortError"
-        ? "Generation stopped."
-        : "Error: " + error.message;
+  if (
+    lower.includes("great") ||
+    lower.includes("awesome") ||
+    lower.includes("congratulations")
+  ) {
+    return "happy";
+  }
 
-  } finally {
-    if (controller === requestController) {
-      controller = null;
-      if (sendBtn) sendBtn.disabled = false;
-    }
+  return "idle";
+}
+
+function setVoiceCaption(text) {
+  $("voiceCaption").textContent = text;
+}
+
+function setVoiceStatus(text) {
+  $("voiceStatus").textContent = text;
+}
+
+/* ---------------------------
+   SIDEBAR
+--------------------------- */
+
+function openSidebar() {
+  sidebar.classList.add("active");
+}
+
+function closeSidebar() {
+  sidebar.classList.remove("active");
+}
+
+$("menuBtn").addEventListener("click", openSidebar);
+$("closeSidebarBtn").addEventListener("click", closeSidebar);
+
+$("newChatBtn").addEventListener("click", () => {
+  newChat();
+  closeSidebar();
+});
+
+/* ---------------------------
+   SETTINGS
+--------------------------- */
+
+$("settingsBtn").addEventListener("click", () => {
+  $("settingsModal").classList.add("show");
+  closeSidebar();
+});
+
+$("closeSettingsBtn").addEventListener("click", () => {
+  $("settingsModal").classList.remove("show");
+});
+
+$("saveSettingsBtn").addEventListener("click", () => {
+  localStorage.setItem(
+    "noble_model",
+    $("modelInput").value.trim()
+  );
+
+  $("settingsModal").classList.remove("show");
+});
+
+/* ---------------------------
+   SEARCH HISTORY
+--------------------------- */
+
+$("historySearch").addEventListener("input", (event) => {
+  const query = event.target.value.toLowerCase();
+
+  document.querySelectorAll(".history-row").forEach((row) => {
+    const title = row.querySelector(".history-item")
+      .textContent.toLowerCase();
+
+    row.style.display = title.includes(query) ? "flex" : "none";
+  });
+});
+
+/* ---------------------------
+   SUGGESTIONS
+--------------------------- */
+
+document.querySelectorAll(".suggestion").forEach((button) => {
+  button.addEventListener("click", () => {
+    input.value = button.dataset.prompt || button.textContent;
+    sendMessage();
+  });
+});
+
+/* ---------------------------
+   BUTTON CONNECTIONS
+--------------------------- */
+
+$("sendBtn").addEventListener("click", () => {
+  sendMessage();
+});
+
+$("stopBtn").addEventListener("click", stopGeneration);
+
+$("attachBtn").addEventListener("click", openFilePicker);
+$("voiceAttachBtn").addEventListener("click", openFilePicker);
+
+$("voiceMainBtn").addEventListener("click", startVoiceMode);
+$("voiceCloseBtn").addEventListener("click", stopVoiceMode);
+$("voiceEndBtn").addEventListener("click", stopVoiceMode);
+$("muteBtn").addEventListener("click", toggleMute);
+
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+$("moreBtn").addEventListener("click", () => {
+  openSidebar();
+});
+
+$("helpBtn").addEventListener("click", () => {
+  alert("Welcome to Noble AI!");
+});
+
+/* ---------------------------
+   INITIALIZATION
+--------------------------- */
+
+function initialize() {
+  loadChats();
+
+  const savedModel = localStorage.getItem("noble_model");
+
+  if (savedModel) {
+    $("modelInput").value = savedModel;
+  }
+
+  if ("speechSynthesis" in window) {
+    speechSynthesis.getVoices();
   }
 }
 
-if ($("sendBtn")) {
-  $("sendBtn").addEventListener("click", sendMessage);
-}
-
-if (input) {
-  input.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      sendMessage();
-    }
-  });
-}
-
-if ($("stopBtn")) {
-  $("stopBtn").addEventListener("click", () => {
-    if (controller) controller.abort();
-    stopSpeech();
-    stopListening();
-  });
-}
-
-// Initial setup
-setupAttachments();
-setupVoice();
-setupVoiceOutput();
-
-renderFilePreview();
-renderHistory();
+initialize();
     
