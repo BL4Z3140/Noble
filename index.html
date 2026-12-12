@@ -5,7 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#08090f">
-
   <title>Noble AI</title>
   <meta name="description" content="Meet Noble AI — your intelligent AI assistant.">
 
@@ -15,246 +14,325 @@
 
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
-  <div class="app">
+<div class="app">
 
-    <!-- SIDEBAR BACKDROP -->
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- SIDEBAR -->
-    <aside class="sidebar" id="sidebar">
+  <aside class="sidebar" id="sidebar">
 
-      <div class="sidebar-header">
-        <a class="brand" href="#">
-          <div class="brand-logo">N</div>
-          <span>Noble <strong>AI</strong></span>
-        </a>
+    <div class="sidebar-header">
+      <a class="brand" href="#">
+        <div class="brand-logo">N</div>
+        <span>Noble <strong>AI</strong></span>
+      </a>
+      <button class="icon-btn close-sidebar" id="closeSidebarBtn" aria-label="Close sidebar">✕</button>
+    </div>
 
-        <button class="icon-btn close-sidebar" id="closeSidebarBtn" aria-label="Close sidebar">
-          ✕
-        </button>
-      </div>
+    <button class="new-chat-btn" id="newChatBtn">
+      <span>＋</span><span>New chat</span>
+    </button>
 
-      <button class="new-chat-btn" id="newChatBtn">
-        <span>＋</span>
-        <span>New chat</span>
+    <div class="sidebar-section">
+      <div class="section-heading">YOUR CHATS</div>
+      <div class="chat-history" id="chatHistory"></div>
+    </div>
+
+    <div class="sidebar-footer">
+
+      <button class="sidebar-action" id="settingsBtn">
+        <span>⚙</span><span>Settings</span>
       </button>
 
-      <div class="sidebar-section">
-        <div class="section-heading">YOUR CHATS</div>
-        <div class="chat-history" id="chatHistory"></div>
+      <button class="sidebar-action" id="themeBtn">
+        <span>◐</span><span>Appearance</span>
+      </button>
+
+      <button class="sidebar-action" id="accountBtn">
+        <span>👤</span><span>My Account</span>
+      </button>
+
+      <button class="sidebar-action" id="proBtn">
+        <span>✦</span><span>Noble AI Pro</span>
+        <span class="pro-mini-badge">PRO</span>
+      </button>
+
+      <div class="profile-card" id="profileCard">
+        <div class="profile-avatar" id="sidebarProfileAvatar">N</div>
+        <div class="profile-info">
+          <strong id="sidebarProfileName">Noble AI</strong>
+          <small id="sidebarProfileStatus">Free Account</small>
+        </div>
+        <span class="profile-status"></span>
       </div>
 
-      <div class="sidebar-footer">
+    </div>
+  </aside>
 
-        <button class="sidebar-action" id="settingsBtn">
-          <span>⚙</span>
-          <span>Settings</span>
-        </button>
+  <main class="main">
 
-        <button class="sidebar-action" id="themeBtn">
-          <span>◐</span>
-          <span>Appearance</span>
-        </button>
-
-        <div class="profile-card">
-          <div class="profile-avatar">N</div>
-          <div class="profile-info">
-            <strong>Noble AI</strong>
-            <small>AI Assistant</small>
-          </div>
-          <span class="profile-status"></span>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open sidebar">☰</button>
+        <div class="mobile-brand">
+          <span class="brand-logo">N</span>
+          <strong>Noble AI</strong>
         </div>
-
       </div>
 
-    </aside>
+      <div class="topbar-right">
+        <span class="model-label">Noble AI</span>
+        <button class="icon-btn" id="topThemeBtn" aria-label="Toggle theme">◐</button>
+      </div>
+    </header>
 
-    <!-- MAIN -->
-    <main class="main">
+    <section class="chat-area">
 
-      <!-- TOPBAR -->
-      <header class="topbar">
+      <div class="messages" id="messages">
 
-        <div class="topbar-left">
-          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open sidebar">
-            ☰
-          </button>
+        <div class="welcome" id="welcome">
 
-          <div class="mobile-brand">
-            <span class="brand-logo">N</span>
-            <strong>Noble AI</strong>
-          </div>
-        </div>
-
-        <div class="topbar-right">
-          <span class="model-label">Noble AI</span>
-
-          <button class="icon-btn" id="topThemeBtn" aria-label="Toggle theme">
-            ◐
-          </button>
-        </div>
-
-      </header>
-
-      <!-- CHAT AREA -->
-      <section class="chat-area">
-
-        <div class="messages" id="messages">
-
-          <!-- WELCOME SCREEN -->
-          <div class="welcome" id="welcome">
-
-            <div class="welcome-logo">N</div>
-
-            <h1>Meet <span>Noble AI</span></h1>
-
-            <p class="welcome-subtitle">
-              Your ideas deserve intelligent conversations.
-            </p>
-
-            <div class="suggestions">
-
-              <button class="suggestion-btn" data-prompt="Explain something interesting to me.">
-                <span>✦</span>
-                <strong>Surprise me</strong>
-                <small>Discover something new</small>
-              </button>
-
-              <button class="suggestion-btn" data-prompt="Help me write something creative.">
-                <span>✎</span>
-                <strong>Write something</strong>
-                <small>Stories, messages and ideas</small>
-              </button>
-
-              <button class="suggestion-btn" data-prompt="Help me understand a coding problem.">
-                <span>⌘</span>
-                <strong>Write code</strong>
-                <small>Build and debug projects</small>
-              </button>
-
-              <button class="suggestion-btn" data-prompt="Teach me a useful new skill step by step.">
-                <span>◈</span>
-                <strong>Learn something</strong>
-                <small>Understand topics easily</small>
-              </button>
-
+          <!-- NOBLE AI ROBOT AVATAR -->
+          <div class="noble-avatar-wrap" id="nobleAvatarWrap">
+            <div class="noble-avatar" id="nobleAvatar">
+              <div class="robot-eye robot-eye-left"></div>
+              <div class="robot-eye robot-eye-right"></div>
+              <div class="robot-mouth" id="robotMouth"></div>
             </div>
-
+            <span class="avatar-status-dot"></span>
           </div>
 
+          <h1>Meet <span>Noble AI</span></h1>
+          <p class="welcome-subtitle">
+            Your ideas deserve intelligent conversations.
+          </p>
+
+          <div class="suggestions">
+
+            <button class="suggestion-btn" data-prompt="Explain something interesting to me.">
+              <span>✦</span>
+              <strong>Surprise me</strong>
+              <small>Discover something new</small>
+            </button>
+
+            <button class="suggestion-btn" data-prompt="Help me write something creative.">
+              <span>✎</span>
+              <strong>Write something</strong>
+              <small>Stories, messages and ideas</small>
+            </button>
+
+            <button class="suggestion-btn" data-prompt="Help me understand a coding problem.">
+              <span>⌘</span>
+              <strong>Write code</strong>
+              <small>Build and debug projects</small>
+            </button>
+
+            <button class="suggestion-btn" data-prompt="Teach me a useful new skill step by step.">
+              <span>◈</span>
+              <strong>Learn something</strong>
+              <small>Understand topics easily</small>
+            </button>
+
+          </div>
         </div>
-
-      </section>
-
-      <!-- COMPOSER -->
-      <footer class="composer-area">
-
-        <div class="file-preview" id="filePreview"></div>
-
-        <div class="composer">
-
-          <input
-            type="file"
-            id="fileInput"
-            accept=".jpg,.jpeg,.png,.webp,.pdf,.txt"
-            multiple
-            hidden
-          >
-
-          <button class="composer-btn attach-btn" id="attachBtn" aria-label="Attach files">
-            ＋
-          </button>
-
-          <textarea
-            id="userInput"
-            rows="1"
-            placeholder="Message Noble AI..."
-            autocomplete="off"
-          ></textarea>
-
-          <button class="composer-btn voice-btn" id="voiceBtn" aria-label="Voice input">
-            🎙
-          </button>
-
-          <button class="send-btn" id="sendBtn" aria-label="Send message">
-            ↑
-          </button>
-
-          <button class="stop-btn" id="stopBtn" aria-label="Stop generating" hidden>
-            ■
-          </button>
-
-        </div>
-
-        <p class="disclaimer">
-          Noble AI can make mistakes. Verify important information.
-        </p>
-
-      </footer>
-
-    </main>
-
-  </div>
-
-  <!-- SETTINGS MODAL -->
-  <div class="modal-overlay" id="settingsModal">
-
-    <div class="modal">
-
-      <div class="modal-header">
-        <h2>Settings</h2>
-        <button class="icon-btn" id="closeSettingsBtn" aria-label="Close settings">
-          ✕
-        </button>
       </div>
+    </section>
 
-      <div class="settings-content">
+    <footer class="composer-area">
 
-        <div class="setting-item">
-          <div>
-            <strong>Appearance</strong>
-            <small>Choose your preferred theme.</small>
-          </div>
+      <div class="file-preview" id="filePreview"></div>
 
-          <select id="themeSelect">
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-          </select>
-        </div>
+      <div class="composer">
 
-        <div class="setting-item">
-          <div>
-            <strong>Enter to send</strong>
-            <small>Press Enter to send messages.</small>
-          </div>
+        <input type="file" id="fileInput"
+          accept=".jpg,.jpeg,.png,.webp,.pdf,.txt"
+          multiple hidden>
 
-          <input type="checkbox" id="enterToSend" checked>
-        </div>
+        <button class="composer-btn attach-btn" id="attachBtn" aria-label="Attach files">＋</button>
 
-        <div class="setting-item">
-          <div>
-            <strong>Voice</strong>
-            <small>Use your device's speech recognition when available.</small>
-          </div>
+        <textarea id="userInput" rows="1"
+          placeholder="Message Noble AI..." autocomplete="off"></textarea>
 
-          <span class="setting-badge">Available</span>
-        </div>
+        <button class="composer-btn voice-btn" id="voiceBtn" aria-label="Voice input">🎙</button>
+        <button class="send-btn" id="sendBtn" aria-label="Send message">↑</button>
+        <button class="stop-btn" id="stopBtn" aria-label="Stop generating" hidden>■</button>
 
       </div>
 
-      <div class="modal-footer">
-        <button class="primary-btn" id="saveSettingsBtn">Save changes</button>
+      <p class="disclaimer">
+        Noble AI can make mistakes. Verify important information.
+      </p>
+    </footer>
+
+  </main>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+
+    <div class="modal-header">
+      <h2>Settings</h2>
+      <button class="icon-btn" id="closeSettingsBtn" aria-label="Close settings">✕</button>
+    </div>
+
+    <div class="settings-content">
+
+      <div class="setting-item">
+        <div>
+          <strong>Appearance</strong>
+          <small>Choose your preferred theme.</small>
+        </div>
+        <select id="themeSelect">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong>Enter to send</strong>
+          <small>Press Enter to send messages.</small>
+        </div>
+        <input type="checkbox" id="enterToSend" checked>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong>Voice</strong>
+          <small>Use your device's speech recognition when available.</small>
+        </div>
+        <span class="setting-badge">Available</span>
       </div>
 
     </div>
 
+    <div class="modal-footer">
+      <button class="primary-btn" id="saveSettingsBtn">Save changes</button>
+    </div>
   </div>
+</div>
 
-  <!-- SCRIPT -->
-  <script src="script.js"></script>
+<!-- ACCOUNT CUSTOMIZATION -->
+<div class="modal-overlay" id="accountModal">
+  <div class="modal">
+
+    <div class="modal-header">
+      <h2>My Account</h2>
+      <button class="icon-btn" id="closeAccountBtn" aria-label="Close account">✕</button>
+    </div>
+
+    <div class="settings-content">
+
+      <div class="account-avatar-section">
+        <div class="account-avatar-preview" id="accountAvatarPreview">N</div>
+        <label class="primary-btn upload-avatar-btn" for="profileImageInput">
+          Change picture
+        </label>
+        <input type="file" id="profileImageInput" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong>Display name</strong>
+          <small>Your visible profile name.</small>
+        </div>
+        <input type="text" id="profileNameInput" maxlength="30" placeholder="Your name">
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong>Username</strong>
+          <small>Your local username.</small>
+        </div>
+        <input type="text" id="usernameInput" maxlength="20" placeholder="@username">
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong>Accent color</strong>
+          <small>Customize your interface.</small>
+        </div>
+        <input type="color" id="accentColorInput" value="#8b9cff">
+      </div>
+
+      <div class="setting-item">
+        <div>
+          <strong>AI response style</strong>
+          <small>Choose Noble AI's personality.</small>
+        </div>
+        <select id="personalitySelect">
+          <option value="balanced">Balanced</option>
+          <option value="friendly">Friendly</option>
+          <option value="professional">Professional</option>
+          <option value="creative">Creative</option>
+        </select>
+      </div>
+
+    </div>
+
+    <div class="modal-footer">
+      <button class="primary-btn" id="saveAccountBtn">Save profile</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- NOBLE AI PRO -->
+<div class="modal-overlay" id="proModal">
+  <div class="modal pro-modal">
+
+    <div class="modal-header">
+      <h2>Noble AI <span class="pro-gold-text">PRO</span></h2>
+      <button class="icon-btn" id="closeProBtn" aria-label="Close Pro">✕</button>
+    </div>
+
+    <div class="pro-content">
+
+      <div class="pro-avatar noble-avatar-wrap">
+        <div class="noble-avatar pro-avatar-face">
+          <div class="robot-eye robot-eye-left"></div>
+          <div class="robot-eye robot-eye-right"></div>
+          <div class="robot-mouth"></div>
+        </div>
+      </div>
+
+      <h2>Experience more with Noble AI.</h2>
+      <p>Explore the premium demo experience.</p>
+
+      <div class="pro-status-card">
+        <span>YOUR PLAN</span>
+        <strong id="proStatusText">Free Plan</strong>
+        <small id="proStatusDescription">You are currently using Noble AI Free.</small>
+      </div>
+
+      <div class="pro-feature-list">
+        <div>✦ Golden Noble AI avatar</div>
+        <div>✦ Premium appearance</div>
+        <div>✦ Pro profile badge</div>
+        <div>✦ Demo premium interface</div>
+      </div>
+
+      <button class="primary-btn pro-upgrade-btn" id="activateProBtn">
+        Activate Pro Demo
+      </button>
+
+      <button class="secondary-btn" id="deactivateProBtn" hidden>
+        Return to Free
+      </button>
+
+      <p class="pro-disclaimer">
+        Demo only. No payment or real subscription is involved.
+      </p>
+
+    </div>
+  </div>
+</div>
+
+<!-- SCRIPT -->
+<script src="script.js"></script>
 
 </body>
-</html>
+                                     </html>
+  
