@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080812">
+  <meta name="theme-color" content="#08090f">
   <meta name="color-scheme" content="dark light">
   <title>Noble AI</title>
 
@@ -13,435 +13,211 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 
 <body>
+  <div class="ambient-background" aria-hidden="true">
+    <div class="ambient-orb orb-one"></div>
+    <div class="ambient-orb orb-two"></div>
+    <div class="ambient-orb orb-three"></div>
+    <div class="ambient-mesh"></div>
+  </div>
 
-<div class="ambient-background">
-  <div class="ambient-orb orb-one"></div>
-  <div class="ambient-orb orb-two"></div>
-  <div class="ambient-orb orb-three"></div>
-  <div class="ambient-mesh"></div>
-</div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-<div class="app">
-
-  <!-- SIDEBAR -->
-
-  <aside class="sidebar" id="sidebar">
-
-    <div class="sidebar-header">
-      <div class="brand">
-        <div class="brand-logo">N</div>
-        <span>Noble AI</span>
-      </div>
-
-      <button class="icon-btn" id="closeSidebarBtn">×</button>
-    </div>
-
-    <button class="new-chat-btn" id="newChatBtn">
-      <span>＋</span> New Chat
-    </button>
-
-    <div class="sidebar-section">
-
-      <div class="section-label">YOUR CHATS</div>
-
-      <input
-        id="historySearch"
-        placeholder="Search chats..."
-      >
-
-      <div class="chat-history" id="chatHistory"></div>
-
-    </div>
-
-    <div class="sidebar-bottom">
-
-      <button class="sidebar-link" id="settingsBtn">
-        ⚙ Settings
-      </button>
-
-      <button class="sidebar-link" id="helpBtn">
-        ？ Help
-      </button>
-
-      <button class="sidebar-link" id="proSidebarBtn">
-        ✦ Noble AI Pro
-        <span class="pro-label">PRO</span>
-      </button>
-
-      <div class="user-profile">
-        <div class="avatar">A</div>
-
-        <div>
-          <strong>Noble User</strong>
-          <small>Personal workspace</small>
-        </div>
-      </div>
-
-    </div>
-
-  </aside>
-
-  <!-- MAIN CONTENT -->
-
-  <main class="main">
-
-    <!-- TOPBAR -->
-
-    <header class="topbar">
-
-      <div class="topbar-left">
-
-        <button class="icon-btn" id="menuBtn">
-          ☰
-        </button>
-
-        <div class="topbar-brand">
-          <div class="brand-logo small">N</div>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-logo">N</div>
           <span>Noble AI</span>
         </div>
-
+        <button class="icon-btn close-sidebar-btn" id="closeSidebarBtn" aria-label="Close sidebar">×</button>
       </div>
 
-      <div class="topbar-actions">
+      <button class="new-chat-btn" id="newChatBtn">
+        <span>＋</span> New Chat
+      </button>
 
-        <button
-          class="theme-toggle"
-          id="themeToggleBtn"
-          title="Toggle Light/Dark Mode"
-          aria-label="Toggle theme"
-        >
-          ☀
-        </button>
+      <div class="sidebar-section">
+        <div class="section-label">YOUR CHATS</div>
+        <input id="historySearch" class="history-search" type="search" placeholder="Search chats..." autocomplete="off">
+        <div class="chat-history" id="chatHistory"></div>
+      </div>
 
-        <button
-          class="pro-button"
-          id="proBtn"
-        >
+      <div class="sidebar-bottom">
+        <button class="sidebar-link" id="settingsBtn">⚙ <span>Settings</span></button>
+        <button class="sidebar-link" id="helpBtn">？ <span>Help</span></button>
+        <button class="sidebar-link pro-sidebar-link" id="proSidebarBtn">
           ✦ <span>Noble AI Pro</span>
+          <span class="pro-label">PRO</span>
         </button>
 
-        <button class="icon-btn" id="moreBtn">
-          •••
-        </button>
-
+        <div class="user-profile">
+          <div class="user-avatar">N</div>
+          <div class="user-details">
+            <strong>Noble User</strong>
+            <small>Personal workspace</small>
+          </div>
+        </div>
       </div>
+    </aside>
 
-    </header>
-
-    <!-- CHAT AREA -->
-
-    <section class="chat-area" id="messages">
-
-      <div class="welcome" id="welcome">
-
-        <div class="welcome-logo">N</div>
-
-        <h1>
-          Welcome to <span>Noble AI</span>
-        </h1>
-
-        <p>
-          Your ideas, questions and curiosity.
-          Let's make something extraordinary.
-        </p>
-
-        <div class="suggestions">
-
-          <button class="suggestion" data-prompt="Explain AI simply">
-            ✧ Explain AI simply
-          </button>
-
-          <button class="suggestion" data-prompt="Help me build a website">
-            ⌘ Build a website
-          </button>
-
-          <button class="suggestion" data-prompt="Give me creative ideas">
-            ✦ Creative ideas
-          </button>
-
-          <button class="suggestion" data-prompt="Surprise me with something interesting">
-            ◇ Surprise me
-          </button>
-
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open sidebar">☰</button>
+          <div class="topbar-brand">
+            <div class="brand-logo small">N</div>
+            <span>Noble AI</span>
+          </div>
         </div>
 
-      </div>
+        <div class="topbar-actions">
+          <button class="theme-toggle" id="themeToggleBtn" title="Toggle theme" aria-label="Toggle theme">☀</button>
+          <button class="pro-button" id="proBtn">✦ <span>Noble AI Pro</span></button>
+          <button class="icon-btn more-btn" id="moreBtn" aria-label="Open menu">•••</button>
+        </div>
+      </header>
 
-    </section>
+      <section class="chat-area" id="messages" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <div class="welcome-logo">N</div>
+          <h1>Welcome to <span>Noble AI</span></h1>
+          <p>Your ideas, questions and curiosity. Let's make something extraordinary.</p>
 
-    <!-- PERMANENT NOBLE FACE -->
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Explain AI simply">✧ Explain AI simply</button>
+            <button class="suggestion" data-prompt="Help me build a website">⌘ Build a website</button>
+            <button class="suggestion" data-prompt="Give me creative ideas">✦ Creative ideas</button>
+            <button class="suggestion" data-prompt="Surprise me with something interesting">◇ Surprise me</button>
+          </div>
+        </div>
+      </section>
 
-    <div class="assistant-presence" id="assistantPresence">
-
-      <div class="presence-glow"></div>
-
-      <div class="presence-avatar noble-avatar" id="nobleAvatar">
-
-        <div class="avatar-eyebrows">
-          <span></span>
-          <span></span>
+      <div class="assistant-presence" id="assistantPresence">
+        <div class="presence-avatar noble-avatar" id="nobleAvatar">
+          <div class="avatar-face">
+            <div class="avatar-eyebrows"><span></span><span></span></div>
+            <div class="avatar-eyes">
+              <span class="eye"><i></i></span>
+              <span class="eye"><i></i></span>
+            </div>
+            <div class="avatar-mouth" id="avatarMouth"></div>
+          </div>
         </div>
 
-        <div class="avatar-eyes">
-          <span class="eye"><i></i></span>
-          <span class="eye"><i></i></span>
+        <div class="presence-info">
+          <strong>Noble AI</strong>
+          <small id="presenceStatus">Online</small>
         </div>
-
-        <div class="avatar-mouth" id="avatarMouth"></div>
-
       </div>
 
-      <div class="presence-info">
-        <strong>Noble AI</strong>
-        <small id="presenceStatus">Online</small>
-      </div>
+      <section class="composer-wrapper">
+        <div class="composer">
+          <div class="file-preview" id="filePreview"></div>
 
-    </div>
+          <textarea id="userInput" rows="1" placeholder="Message Noble AI..." aria-label="Message Noble AI"></textarea>
 
-    <!-- COMPOSER -->
+          <div class="composer-toolbar">
+            <div class="composer-tools">
+              <button class="tool-chip" id="attachBtn" title="Attach files" aria-label="Attach files">＋</button>
+            </div>
 
-    <section class="composer-wrapper">
-
-      <div class="composer">
-
-        <div id="filePreview" class="file-preview"></div>
-
-        <textarea
-          id="userInput"
-          rows="1"
-          placeholder="Message Noble AI..."
-        ></textarea>
-
-        <div class="composer-toolbar">
-
-          <div class="composer-tools">
-
-            <button
-              class="tool-chip"
-              id="attachBtn"
-              title="Attach files"
-            >
-              ＋
-            </button>
-
+            <div class="composer-actions">
+              <button class="stop-btn" id="stopBtn" hidden title="Stop generating" aria-label="Stop generating">■</button>
+              <button class="send-btn" id="sendBtn" title="Send message" aria-label="Send message">↑</button>
+              <button class="voice-main-btn" id="voiceMainBtn" title="Start voice chat" aria-label="Start voice chat">🎙</button>
+            </div>
           </div>
 
-          <div class="composer-actions">
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" multiple hidden>
+        </div>
 
-            <button class="stop-btn" id="stopBtn" hidden>
-              ■
-            </button>
+        <p class="disclaimer">Noble AI can make mistakes. Verify important information.</p>
+      </section>
+    </main>
+  </div>
 
-            <button class="send-btn" id="sendBtn">
-              ↑
-            </button>
+  <div class="voice-overlay" id="voiceOverlay" aria-hidden="true">
+    <div class="voice-topbar">
+      <button class="icon-btn" id="voiceCloseBtn" aria-label="Close voice mode">×</button>
+      <span>NOBLE AI VOICE</span>
+      <div class="voice-status" id="voiceStatus">Ready</div>
+    </div>
 
-            <button
-              class="voice-main-btn"
-              id="voiceMainBtn"
-              title="Start voice chat"
-            >
-              🎙
-            </button>
-
+    <div class="voice-center">
+      <div class="avatar-stage">
+        <div class="avatar-glow"></div>
+        <div class="noble-avatar voice-avatar" id="voiceAvatar">
+          <div class="avatar-face">
+            <div class="avatar-eyebrows"><span></span><span></span></div>
+            <div class="avatar-eyes">
+              <span class="eye"><i></i></span>
+              <span class="eye"><i></i></span>
+            </div>
+            <div class="avatar-mouth"></div>
           </div>
-
         </div>
-
-        <input
-          type="file"
-          id="fileInput"
-          accept="image/jpeg,image/png,image/webp,application/pdf,text/plain"
-          multiple
-          hidden
-        >
-
       </div>
 
-      <p class="disclaimer">
-        Noble AI can make mistakes. Verify important information.
-      </p>
-
-    </section>
-
-  </main>
-
-</div>
-
-<!-- VOICE MODE -->
-
-<div class="voice-overlay" id="voiceOverlay" aria-hidden="true">
-
-  <div class="voice-topbar">
-
-    <button class="icon-btn" id="voiceCloseBtn">
-      ×
-    </button>
-
-    <span>NOBLE AI VOICE</span>
-
-    <div class="voice-status" id="voiceStatus">
-      Ready
+      <h2>Noble AI</h2>
+      <p id="voiceCaption">I'm listening. Talk to me.</p>
     </div>
 
+    <div class="voice-controls">
+      <button class="voice-control" id="muteBtn">
+        <span>🎙</span><small>Mute</small>
+      </button>
+      <button class="voice-control attachment-control" id="voiceAttachBtn">
+        <span>＋</span><small>Attach</small>
+      </button>
+      <button class="voice-end-btn" id="voiceEndBtn" aria-label="End voice chat">×</button>
+    </div>
   </div>
 
-  <div class="voice-center">
-
-    <div class="avatar-stage">
-
-      <div class="avatar-glow"></div>
-
-      <div class="noble-avatar" id="voiceAvatar">
-
-        <div class="avatar-eyebrows">
-          <span></span>
-          <span></span>
-        </div>
-
-        <div class="avatar-eyes">
-          <span class="eye"><i></i></span>
-          <span class="eye"><i></i></span>
-        </div>
-
-        <div class="avatar-mouth"></div>
-
+  <div class="modal" id="settingsModal" aria-hidden="true">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Settings</h2>
+        <button class="icon-btn" id="closeSettingsBtn" aria-label="Close settings">×</button>
       </div>
 
+      <div class="setting-group">
+        <label for="modelInput">Model ID</label>
+        <input id="modelInput" placeholder="Model ID" autocomplete="off">
+        <small>Model selection is saved in this browser. Your backend must support the selected model.</small>
+      </div>
+
+      <button class="primary-btn" id="saveSettingsBtn">Save Settings</button>
     </div>
-
-    <h2>Noble AI</h2>
-
-    <p id="voiceCaption">
-      I'm listening. Talk to me.
-    </p>
-
   </div>
 
-  <div class="voice-controls">
+  <div class="modal" id="proModal" aria-hidden="true">
+    <div class="modal-content pro-modal-content">
+      <div class="modal-header">
+        <h2>✦ Noble AI Pro</h2>
+        <button class="icon-btn" id="closeProBtn" aria-label="Close Pro window">×</button>
+      </div>
 
-    <button class="voice-control" id="muteBtn">
-      <span>🎙</span>
-      <small>Mute</small>
-    </button>
+      <div class="pro-hero">
+        <div class="pro-logo">N</div>
+        <h2>Go beyond ordinary AI.</h2>
+        <p>Experience the next level of Noble AI.</p>
+      </div>
 
-    <button class="voice-control attachment-control" id="voiceAttachBtn">
-      <span>＋</span>
-      <small>Attach</small>
-    </button>
+      <div class="pro-features">
+        <div>✦ Enhanced AI experience</div>
+        <div>✦ Advanced capabilities</div>
+        <div>✦ Premium workspace</div>
+        <div>✦ More possibilities</div>
+      </div>
 
-    <button class="voice-end-btn" id="voiceEndBtn">
-      <span>×</span>
-    </button>
-
+      <button class="primary-btn" id="proLearnBtn">Coming Soon</button>
+      <p class="pro-note">Noble AI Pro is not available for purchase yet.</p>
+    </div>
   </div>
-
-</div>
-
-<!-- SETTINGS MODAL -->
-
-<div class="modal" id="settingsModal">
-
-  <div class="modal-content">
-
-    <div class="modal-header">
-
-      <h2>Settings</h2>
-
-      <button class="icon-btn" id="closeSettingsBtn">
-        ×
-      </button>
-
-    </div>
-
-    <div class="setting-group">
-
-      <label for="apiKeyInput">API Key</label>
-
-      <input
-        id="apiKeyInput"
-        type="password"
-        placeholder="Your API key"
-        autocomplete="off"
-      >
-
-      <small>Keep your API key private.</small>
-
-    </div>
-
-    <div class="setting-group">
-
-      <label for="modelInput">Model</label>
-
-      <input
-        id="modelInput"
-        placeholder="Model ID"
-      >
-
-    </div>
-
-    <button class="primary-btn" id="saveSettingsBtn">
-      Save Settings
-    </button>
-
-  </div>
-
-</div>
-
-<!-- NOBLE AI PRO MODAL -->
-
-<div class="modal" id="proModal">
-
-  <div class="modal-content pro-modal-content">
-
-    <div class="modal-header">
-
-      <h2>✦ Noble AI Pro</h2>
-
-      <button class="icon-btn" id="closeProBtn">
-        ×
-      </button>
-
-    </div>
-
-    <div class="pro-hero">
-
-      <div class="pro-logo">N</div>
-
-      <h2>Go beyond ordinary AI.</h2>
-
-      <p>
-        Experience the next level of Noble AI.
-      </p>
-
-    </div>
-
-    <div class="pro-features">
-
-      <div>✦ Enhanced AI experience</div>
-      <div>✦ Advanced capabilities</div>
-      <div>✦ Premium workspace</div>
-      <div>✦ More possibilities</div>
-
-    </div>
-
-    <button class="primary-btn" id="proLearnBtn">
-      Coming Soon
-    </button>
-
-    <p class="pro-note">
-      Noble AI Pro is not available for purchase yet.
-    </p>
-
-  </div>
-
-</div>
-
-<script src="script.js" defer></script>
-
 </body>
-            </html>
-      
+          </html>
+          
