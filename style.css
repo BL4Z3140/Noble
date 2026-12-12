@@ -956,5 +956,20 @@ body.light .composer {
   .welcome h1 {
     font-size: 27px;
   }
-   }
+
+  .setting-item {
+    gap: 8px;
+  }
+
+  .setting-item input[type="text"],
+  .setting-item select {
+    max-width: 125px;
+    min-width: 90px;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
    
