@@ -1155,6 +1155,173 @@ button:disabled {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
+  
+/* =====================================
+   NOBLE AI — PREMIUM UI PATCH
+===================================== */
+
+:root {
+  --accent: #8b8bff;
+  --accent-2: #7777e8;
+  --surface: #111318;
+  --surface-2: #191c23;
+  --surface-3: #242833;
+  --border: rgba(255,255,255,.075);
+  --shadow: 0 12px 40px rgba(0,0,0,.25);
+}
+
+body {
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+
+.app {
+  background: var(--bg);
+}
+
+/* TOPBAR */
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+}
+
+/* SIDEBAR */
+
+.sidebar {
+  background: var(--surface);
+}
+
+.brand-logo {
+  border-radius: 11px;
+  box-shadow: none;
+}
+
+.new-chat-btn {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.new-chat-btn:hover {
+  background: var(--accent);
+  color: white;
+}
+
+/* WELCOME SCREEN */
+
+.welcome-avatar {
+  box-shadow: 0 12px 45px rgba(120,110,255,.18);
+}
+
+.avatar-orbit {
+  opacity: .25;
+}
+
+.welcome h1 {
+  letter-spacing: -1.3px;
+}
+
+.welcome p {
+  line-height: 1.8;
+}
+
+/* SUGGESTIONS */
+
+.suggestion-btn {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: 14px;
+  color: var(--text);
+}
+
+.suggestion-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+/* MESSAGES */
+
+.message-content {
+  border-radius: 18px;
+  line-height: 1.8;
+}
+
+.message.user .message-content {
+  background: #5555c9;
+  border-radius: 18px 18px 5px 18px;
+}
+
+.message.assistant .message-content {
+  background: var(--surface-2);
+  border-radius: 18px 18px 18px 5px;
+}
+
+/* COMPOSER */
+
+.composer {
+  border-radius: 22px;
+  border-color: rgba(150,150,255,.16);
+  background: var(--surface);
+  box-shadow: 0 10px 35px rgba(0,0,0,.2);
+}
+
+.composer:focus-within {
+  border-color: rgba(139,139,255,.5);
+  box-shadow: 0 0 0 3px rgba(139,139,255,.07);
+}
+
+.composer-btn {
+  border-radius: 14px;
+}
+
+.send-btn {
+  background: #6868df;
+}
+
+/* MODALS */
+
+.modal-card {
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+/* PRO */
+
+.pro-card {
+  background: var(--surface);
+}
+
+/* LIGHT THEME */
+
+body.light-theme .topbar {
+  background: var(--surface);
+}
+
+body.light-theme .new-chat-btn {
+  background: #e9e9ff;
+  color: #4545a8;
+}
+
+body.light-theme .message.user .message-content {
+  background: #6262d8;
+  color: white;
+}
+
+/* MOBILE */
+
+@media (max-width: 768px) {
+  .welcome-avatar-wrap {
+    transform: scale(.92);
   }
+
+  .composer {
+    border-radius: 18px;
   }
+
+  .messages {
+    padding-bottom: 15px;
+  }
+}
   
