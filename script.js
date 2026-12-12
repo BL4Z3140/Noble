@@ -2,17 +2,27 @@
 "use strict";
 
 /* =========================================
-   NOBLE AI — COMPLETE REPLACEMENT SCRIPT
-   BLOCK 1 OF 2
+   NOBLE AI — BLOCK 1
+   UTILITIES & CONFIGURATION
 ========================================= */
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
 const BACKEND_URL = "https://noble-ai-13ol.onrender.com";
 
-/* =========================================
-   DOM ELEMENTS
-========================================= */
+const STORAGE_KEYS = {
+  chats: "noble_chats_v2",
+  settings: "noble_settings_v2",
+  profile: "noble_profile_v2",
+  pro: "noble_pro_v2"
+};
+
+const PERSONALITIES = [
+  "balanced",
+  "friendly",
+  "professional",
+  "funny"
+];
 
 const elements = {
   sidebar: $("sidebar"),
@@ -21,13 +31,12 @@ const elements = {
   closeSidebarBtn: $("closeSidebarBtn"),
   newChatBtn: $("newChatBtn"),
   chatHistory: $("chatHistory"),
-
   messages: $("messages"),
   welcome: $("welcome"),
+
   userInput: $("userInput"),
   sendBtn: $("sendBtn"),
   stopBtn: $("stopBtn"),
-
   attachBtn: $("attachBtn"),
   fileInput: $("fileInput"),
   filePreview: $("filePreview"),
@@ -37,7 +46,6 @@ const elements = {
   closeSettingsBtn: $("closeSettingsBtn"),
   settingsModal: $("settingsModal"),
   saveSettingsBtn: $("saveSettingsBtn"),
-
   themeBtn: $("themeBtn"),
   topThemeBtn: $("topThemeBtn"),
   themeSelect: $("themeSelect"),
@@ -63,15 +71,87 @@ const elements = {
   activateProBtn: $("activateProBtn"),
   deactivateProBtn: $("deactivateProBtn"),
   proStatusText: $("proStatusText"),
-  proStatusDescription: $("proStatusDescription")
+  proStatusDescription: $("proStatusDescription"),
+
+  persistentAvatarBar: $("persistentAvatarBar"),
+  chatAvatar: $("chatAvatar"),
+  avatarActivity: $("avatarActivity"),
+
+  accountPreviewName: $("accountPreviewName"),
+  customAvatarPreview: $("customAvatarPreview"),
+  customAvatarStatus: $("customAvatarStatus"),
+  openPersonalityFromSettings: $("openPersonalityFromSettings")
 };
 
 /* =========================================
-   APPLICATION STATE
+   BASIC UTILITIES
+========================================= */
+
+function createId() {
+  return Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 8);
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+function showToast(message) {
+  let toast = $("nobleToast");
+
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "nobleToast";
+    toast.className = "noble-toast";
+    document.body.appendChild(toast);
+  }
+
+  toast.textContent = message;
+  toast.classList.add("show");
+
+  clearTimeout(toast._timer);
+
+  toast._timer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 2600);
+}
+
+function scrollToBottom() {
+  if (elements.messages) {
+    elements.messages.scrollTop =
+      elements.messages.scrollHeight;
+  }
+}
+
+function formatText(text) {
+  let safe = escapeHTML(text || "");
+
+  safe = safe.replace(
+    /```([\s\S]*?)```/g,
+    (_, code) => `<pre><code>${code.trim()}</code></pre>`
+  );
+
+  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+  safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\*(.*?)\*/g, "<em>$1</em>");
+  safe = safe.replace(/\n/g, "<br>");
+
+  return safe;
+}
+/* =========================================
+   NOBLE AI — BLOCK 2
+   STATE & STORAGE
 ========================================= */
 
 let chats = [];
 let currentChatId = null;
+
 let selectedFiles = [];
 let controller = null;
 let isGenerating = false;
@@ -93,297 +173,449 @@ let profile = {
 let isPro = false;
 
 /* =========================================
-   STORAGE
+   LOAD STORAGE
 ========================================= */
 
 function loadStorage() {
   try {
-    const savedChats = JSON.parse(
-      localStorage.getItem("noble_chats") || "[]"
-    );
-
-    chats = Array.isArray(savedChats)
-      ? savedChats.filter(chat =>
-          chat &&
-          typeof chat.id === "string" &&
-          Array.isArray(chat.messages)
-        )
-      : [];
-
-    const savedSettings = JSON.parse(
-      localStorage.getItem("noble_settings") || "{}"
-    );
+    chats =
+      JSON.parse(localStorage.getItem(STORAGE_KEYS.chats)) || [];
 
     settings = {
       ...settings,
-      ...savedSettings
+      ...(JSON.parse(
+        localStorage.getItem(STORAGE_KEYS.settings)
+      ) || {})
     };
-
-    const savedProfile = JSON.parse(
-      localStorage.getItem("noble_profile") || "{}"
-    );
 
     profile = {
       ...profile,
-      ...savedProfile
+      ...(JSON.parse(
+        localStorage.getItem(STORAGE_KEYS.profile)
+      ) || {})
     };
 
     isPro =
-      localStorage.getItem("noble_pro_demo") === "true";
+      localStorage.getItem(STORAGE_KEYS.pro) === "true";
+
+    if (!PERSONALITIES.includes(profile.personality)) {
+      profile.personality = "balanced";
+    }
+
+    if (!["dark", "light"].includes(settings.theme)) {
+      settings.theme = "dark";
+    }
+
+    if (!Array.isArray(chats)) {
+      chats = [];
+    }
 
   } catch (error) {
-    console.error("Storage loading failed:", error);
+    console.error("Storage loading error:", error);
+
     chats = [];
-  }
-
-  if (!["dark", "light"].includes(settings.theme)) {
-    settings.theme = "dark";
-  }
-
-  if (
-    !["balanced", "friendly", "professional", "funny"]
-      .includes(profile.personality)
-  ) {
-    profile.personality = "balanced";
+    isPro = false;
   }
 }
 
-function saveChats() {
+/* =========================================
+   SAVE STORAGE
+========================================= */
+
+function saveStorage() {
   try {
     localStorage.setItem(
-      "noble_chats",
+      STORAGE_KEYS.chats,
       JSON.stringify(chats)
     );
-  } catch (error) {
-    console.error("Could not save chats:", error);
-    showToast("Storage full. Some chats may not be saved.");
-  }
-}
 
-function saveSettings() {
-  try {
     localStorage.setItem(
-      "noble_settings",
+      STORAGE_KEYS.settings,
       JSON.stringify(settings)
     );
-  } catch (error) {
-    showToast("Could not save settings.");
-  }
-}
 
-function saveProfile() {
-  try {
     localStorage.setItem(
-      "noble_profile",
+      STORAGE_KEYS.profile,
       JSON.stringify(profile)
     );
-  } catch (error) {
-    showToast("Profile storage is full. Try a smaller picture.");
-  }
-}
 
-/* =========================================
-   UTILITIES
-========================================= */
-
-function createId() {
-  return (
-    Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 8)
-  );
-}
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
-
-function showToast(message) {
-  let toast = $("nobleToast");
-
-  if (!toast) {
-    toast = document.createElement("div");
-    toast.id = "nobleToast";
-
-    Object.assign(toast.style, {
-      position: "fixed",
-      bottom: "95px",
-      left: "50%",
-      transform: "translateX(-50%)",
-      padding: "11px 17px",
-      background: "#242638",
-      color: "#fff",
-      borderRadius: "10px",
-      fontSize: "12px",
-      zIndex: "9999",
-      boxShadow: "0 8px 25px #0005",
-      maxWidth: "90%",
-      textAlign: "center"
-    });
-
-    document.body.appendChild(toast);
-  }
-
-  toast.textContent = message;
-  toast.style.display = "block";
-
-  clearTimeout(toast.hideTimer);
-
-  toast.hideTimer = setTimeout(() => {
-    toast.style.display = "none";
-  }, 2800);
-}
-
-function on(element, event, callback) {
-  if (element) {
-    element.addEventListener(event, callback);
-  }
-}
-
-function scrollToBottom() {
-  if (!elements.messages) return;
-
-  elements.messages.scrollTop =
-    elements.messages.scrollHeight;
-}
-
-/* =========================================
-   SAFE MESSAGE FORMATTING
-========================================= */
-
-function formatText(text) {
-  let html = escapeHTML(text);
-  const codeBlocks = [];
-
-  html = html.replace(
-    /```([\w-]*)\n?([\s\S]*?)```/g,
-    (_, language, code) => {
-      const index = codeBlocks.length;
-
-      codeBlocks.push(
-        `<pre><code>${code.trim()}</code></pre>`
-      );
-
-      return `NOBLECODE${index}END`;
-    }
-  );
-
-  html = html.replace(
-    /`([^`\n]+)`/g,
-    "<code>$1</code>"
-  );
-
-  html = html.replace(
-    /\*\*(.*?)\*\*/g,
-    "<strong>$1</strong>"
-  );
-
-  html = html.replace(
-    /\*(.*?)\*/g,
-    "<em>$1</em>"
-  );
-
-  html = html.replace(
-    /^### (.*)$/gm,
-    "<h3>$1</h3>"
-  );
-
-  html = html.replace(
-    /^## (.*)$/gm,
-    "<h2>$1</h2>"
-  );
-
-  html = html.replace(
-    /^# (.*)$/gm,
-    "<h1>$1</h1>"
-  );
-
-  html = html.replace(
-    /(?:^|\n)((?:- .*(?:\n|$))+)/g,
-    (_, list) => {
-      const items = list
-        .trim()
-        .split("\n")
-        .map(line =>
-          `<li>${line.replace(/^- /, "")}</li>`
-        )
-        .join("");
-
-      return `\n<ul>${items}</ul>`;
-    }
-  );
-
-  html = html.replace(/\n/g, "<br>");
-
-  codeBlocks.forEach((code, index) => {
-    html = html.replace(
-      `NOBLECODE${index}END`,
-      code
+    localStorage.setItem(
+      STORAGE_KEYS.pro,
+      String(isPro)
     );
-  });
 
-  return html;
+  } catch (error) {
+    console.error("Storage error:", error);
+
+    showToast(
+      "Storage full. Try deleting some old chats."
+    );
+  }
 }
-
 /* =========================================
-   ROBOT AVATAR
+   NOBLE AI — BLOCK 3
+   AVATAR SYSTEM
 ========================================= */
 
-function setAvatarExpression(expression = "neutral") {
-  document.querySelectorAll(".noble-avatar").forEach(avatar => {
+function setAvatarExpression(expression = "idle") {
+  document.querySelectorAll(".noble-avatar").forEach((avatar) => {
     avatar.classList.remove(
       "happy",
       "thinking",
       "surprised",
-      "confused"
+      "confused",
+      "talking"
     );
 
-    if (expression !== "neutral") {
+    if (expression !== "idle") {
       avatar.classList.add(expression);
     }
   });
 }
 
+/* =========================================
+   TALKING ANIMATION
+========================================= */
+
 function setAvatarTalking(active) {
-  document.querySelectorAll(".noble-avatar").forEach(avatar => {
-    avatar.classList.toggle("talking", active);
+  document.querySelectorAll(".noble-avatar").forEach((avatar) => {
+    avatar.classList.toggle("talking", Boolean(active));
   });
 }
 
-function updateAvatarExpressionFromReply(reply) {
-  const text = String(reply).toLowerCase();
-  let expression = "neutral";
+/* =========================================
+   AVATAR ACTIVITY TEXT
+========================================= */
 
-  if (/😂|🤣|haha|lol|great|awesome|amazing|congratulations|glad/.test(text)) {
-    expression = "happy";
-  } else if (/surprise|wow|unexpected|incredible|really\?/.test(text)) {
-    expression = "surprised";
-  } else if (/hmm|let me think|consider|perhaps|maybe/.test(text)) {
-    expression = "thinking";
-  } else if (/confusing|unclear|not sure|i'm confused/.test(text)) {
-    expression = "confused";
+function setAvatarActivity(message) {
+  if (elements.avatarActivity) {
+    elements.avatarActivity.textContent = message;
   }
-
-  setAvatarExpression(expression);
-
-  setTimeout(() => {
-    setAvatarExpression("neutral");
-  }, 4500);
 }
 
 /* =========================================
-   CHAT CREATION
+   RESPONSE-BASED EXPRESSIONS
+========================================= */
+
+function updateAvatarExpressionFromReply(reply) {
+  const text = String(reply || "").toLowerCase();
+
+  if (/sorry|confused|unclear|misunderstand/.test(text)) {
+    setAvatarExpression("confused");
+  } else if (/wow|amazing|surprise|incredible/.test(text)) {
+    setAvatarExpression("surprised");
+  } else if (/great|awesome|glad|happy|perfect|welcome/.test(text)) {
+    setAvatarExpression("happy");
+  } else {
+    setAvatarExpression("idle");
+  }
+
+  setAvatarActivity("Online • Ready to help");
+}
+/* =========================================
+   NOBLE AI — BLOCK 4
+   PROFILE & CUSTOMIZATION
+========================================= */
+
+function updateProfileUI() {
+  const name = profile.name || "Noble User";
+  const username = profile.username || "@nobleuser";
+
+  if (elements.sidebarProfileName) {
+    elements.sidebarProfileName.textContent = name;
+  }
+
+  if (elements.sidebarProfileStatus) {
+    elements.sidebarProfileStatus.textContent =
+      isPro ? "Noble Pro Member" : username;
+  }
+
+  if (elements.accountPreviewName) {
+    elements.accountPreviewName.textContent = name;
+  }
+
+  if (elements.profileNameInput) {
+    elements.profileNameInput.value = name;
+  }
+
+  if (elements.usernameInput) {
+    elements.usernameInput.value = username;
+  }
+
+  if (elements.accentColorInput) {
+    elements.accentColorInput.value = profile.accent;
+  }
+
+  if (elements.personalitySelect) {
+    elements.personalitySelect.value = profile.personality;
+  }
+
+  document.documentElement.style.setProperty(
+    "--accent",
+    profile.accent
+  );
+
+  const avatarElements = [
+    elements.sidebarProfileAvatar,
+    elements.accountAvatarPreview,
+    elements.customAvatarPreview
+  ];
+
+  avatarElements.forEach((avatar) => {
+    if (!avatar) return;
+
+    if (profile.picture) {
+      const image = document.createElement("img");
+      image.src = profile.picture;
+      image.alt = "Profile picture";
+
+      avatar.replaceChildren(image);
+    } else {
+      avatar.textContent =
+        name.charAt(0).toUpperCase();
+    }
+  });
+
+  updateProUI();
+}
+
+/* =========================================
+   SAVE PROFILE
+========================================= */
+
+function saveProfile() {
+  profile.name =
+    elements.profileNameInput?.value.trim() || "Noble User";
+
+  profile.username =
+    elements.usernameInput?.value.trim() || "@nobleuser";
+
+  if (!profile.username.startsWith("@")) {
+    profile.username = "@" + profile.username;
+  }
+
+  profile.accent =
+    elements.accentColorInput?.value || "#a78bfa";
+
+  profile.personality =
+    elements.personalitySelect?.value || "balanced";
+
+  updateProfileUI();
+  saveStorage();
+
+  closeModal(elements.accountModal);
+  showToast("Profile updated successfully!");
+}
+
+/* =========================================
+   LIVE PROFILE PREVIEW
+========================================= */
+
+function previewProfile() {
+  const name = elements.profileNameInput?.value.trim();
+
+  if (elements.accountPreviewName) {
+    elements.accountPreviewName.textContent =
+      name || "Noble User";
+  }
+
+  if (elements.customAvatarPreview && !profile.picture) {
+    elements.customAvatarPreview.textContent =
+      (name || "N").charAt(0).toUpperCase();
+  }
+
+  const color = elements.accentColorInput?.value;
+
+  if (color) {
+    document.documentElement.style.setProperty(
+      "--accent",
+      color
+    );
+  }
+}
+
+/* =========================================
+   PROFILE IMAGE UPLOAD
+========================================= */
+
+function handleProfileImage(event) {
+  const file = event.target.files?.[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    showToast("Please select an image.");
+    return;
+  }
+
+  if (file.size > 3 * 1024 * 1024) {
+    showToast("Image must be smaller than 3 MB.");
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    const image = new Image();
+
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+
+      const maxSize = 300;
+
+      const scale = Math.min(
+        maxSize / image.width,
+        maxSize / image.height,
+        1
+      );
+
+      canvas.width = image.width * scale;
+      canvas.height = image.height * scale;
+
+      ctx.drawImage(
+        image,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+      profile.picture = canvas.toDataURL(
+        "image/jpeg",
+        0.8
+      );
+
+      updateProfileUI();
+      saveStorage();
+
+      showToast("Profile picture updated!");
+    };
+
+    image.src = reader.result;
+  };
+
+  reader.readAsDataURL(file);
+         }
+/* =========================================
+   NOBLE AI — BLOCK 5
+   THEME SYSTEM
+========================================= */
+
+function applyTheme() {
+  document.documentElement.dataset.theme = settings.theme;
+  document.body.dataset.theme = settings.theme;
+
+  document.documentElement.classList.toggle(
+    "light",
+    settings.theme === "light"
+  );
+
+  if (elements.themeSelect) {
+    elements.themeSelect.value = settings.theme;
+  }
+}
+
+/* =========================================
+   TOGGLE DARK / LIGHT
+========================================= */
+
+function toggleTheme() {
+  settings.theme =
+    settings.theme === "dark" ? "light" : "dark";
+
+  applyTheme();
+  saveStorage();
+}
+
+/* =========================================
+   SAVE SETTINGS
+========================================= */
+
+function saveSettings() {
+  settings.theme =
+    elements.themeSelect?.value || "dark";
+
+  settings.enterToSend =
+    elements.enterToSend?.checked ?? true;
+
+  applyTheme();
+  saveStorage();
+
+  closeModal(elements.settingsModal);
+
+  showToast("Settings saved!");
+}
+/* =========================================
+   NOBLE AI — BLOCK 6
+   MODAL SYSTEM
+========================================= */
+
+/* =========================================
+   OPEN MODAL
+========================================= */
+
+function openModal(modal) {
+  if (!modal) return;
+
+  modal.classList.add("active");
+}
+
+/* =========================================
+   CLOSE MODAL
+========================================= */
+
+function closeModal(modal) {
+  if (!modal) return;
+
+  modal.classList.remove("active");
+}
+
+/* =========================================
+   CLOSE ALL MODALS
+========================================= */
+
+function closeAllModals() {
+  [
+    elements.settingsModal,
+    elements.accountModal,
+    elements.proModal
+  ].forEach((modal) => {
+    closeModal(modal);
+  });
+}
+/* =========================================
+   NOBLE AI — BLOCK 7
+   SIDEBAR SYSTEM
+========================================= */
+
+/* =========================================
+   OPEN SIDEBAR
+========================================= */
+
+function openSidebar() {
+  elements.sidebar?.classList.add("open");
+
+  elements.sidebarBackdrop?.classList.add("active");
+}
+
+/* =========================================
+   CLOSE SIDEBAR
+========================================= */
+
+function closeSidebar() {
+  elements.sidebar?.classList.remove("open");
+
+  elements.sidebarBackdrop?.classList.remove("active");
+}
+/* =========================================
+   BLOCK 8 — CHAT MANAGEMENT
 ========================================= */
 
 function createChat() {
   const chat = {
     id: createId(),
-    title: "New chat",
+    title: "New Chat",
     messages: [],
     createdAt: Date.now()
   };
@@ -391,7 +623,7 @@ function createChat() {
   chats.unshift(chat);
   currentChatId = chat.id;
 
-  saveChats();
+  saveStorage();
   renderHistory();
   renderMessages();
 
@@ -400,7 +632,7 @@ function createChat() {
 
 function getCurrentChat() {
   return chats.find(
-    chat => chat.id === currentChatId
+    (chat) => chat.id === currentChatId
   );
 }
 
@@ -409,30 +641,24 @@ function newChat() {
     stopGeneration();
   }
 
-  clearSelectedFiles();
   createChat();
   closeSidebar();
 
-  elements.userInput.value = "";
-  elements.userInput.focus();
+  elements.userInput?.focus();
 }
 
 function updateChatTitle(chat) {
-  if (chat.title !== "New chat") return;
+  if (!chat || chat.messages.length !== 1) return;
 
-  const firstUserMessage = chat.messages.find(
-    message => message.role === "user"
-  );
+  const firstMessage = chat.messages[0].content || "";
 
-  if (firstUserMessage) {
-    chat.title =
-      firstUserMessage.content.slice(0, 35) +
-      (firstUserMessage.content.length > 35 ? "..." : "");
-  }
+  chat.title = firstMessage.length > 30
+    ? firstMessage.slice(0, 30) + "..."
+    : firstMessage || "New Chat";
 }
 
 /* =========================================
-   CHAT HISTORY
+   RENDER CHAT HISTORY
 ========================================= */
 
 function renderHistory() {
@@ -440,54 +666,86 @@ function renderHistory() {
 
   elements.chatHistory.innerHTML = "";
 
-  chats.forEach(chat => {
-    const button = document.createElement("button");
+  chats.forEach((chat) => {
+    const item = document.createElement("button");
 
-    button.className =
-      chat.id === currentChatId ? "active" : "";
+    item.className = "history-item";
+    item.type = "button";
 
-    button.textContent = chat.title;
-    button.title = chat.title;
+    if (chat.id === currentChatId) {
+      item.classList.add("active");
+    }
 
-    button.addEventListener("click", () => {
-      if (isGenerating) {
-        stopGeneration();
-      }
+    const icon = document.createElement("span");
+    icon.className = "history-icon";
+    icon.textContent = "◷";
+
+    const title = document.createElement("span");
+    title.className = "history-title";
+    title.textContent = chat.title || "New Chat";
+
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "delete-chat";
+    deleteButton.type = "button";
+    deleteButton.textContent = "×";
+    deleteButton.title = "Delete chat";
+
+    item.append(icon, title, deleteButton);
+
+    item.addEventListener("click", (event) => {
+      if (event.target.closest(".delete-chat")) return;
 
       currentChatId = chat.id;
 
-      clearSelectedFiles();
       renderHistory();
       renderMessages();
       closeSidebar();
     });
 
-    elements.chatHistory.appendChild(button);
+    deleteButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+
+      chats = chats.filter((c) => c.id !== chat.id);
+
+      if (currentChatId === chat.id) {
+        currentChatId = chats[0]?.id || null;
+      }
+
+      if (!currentChatId) {
+        createChat();
+      }
+
+      saveStorage();
+      renderHistory();
+      renderMessages();
+
+      showToast("Chat deleted.");
+    });
+
+    elements.chatHistory.appendChild(item);
   });
 }
 
 /* =========================================
-   MESSAGE DISPLAY
+   RENDER MESSAGES
 ========================================= */
 
 function renderMessages() {
   if (!elements.messages) return;
 
-  elements.messages.innerHTML = "";
-
   const chat = getCurrentChat();
+
+  elements.messages.innerHTML = "";
 
   if (!chat || chat.messages.length === 0) {
     if (elements.welcome) {
       elements.messages.appendChild(elements.welcome);
     }
 
-    setAvatarTalking(false);
-    setAvatarExpression("neutral");
     return;
   }
 
-  chat.messages.forEach(message => {
+  chat.messages.forEach((message) => {
     addMessageToScreen(
       message.role,
       message.content
@@ -497,135 +755,252 @@ function renderMessages() {
   scrollToBottom();
 }
 
-function addMessageToScreen(role, content) {
-  const message = document.createElement("div");
+/* =========================================
+   ADD MESSAGE TO SCREEN
+========================================= */
 
-  message.className = `message ${role}`;
+function addMessageToScreen(role, content) {
+  const wrapper = document.createElement("div");
+
+  wrapper.className = `message ${role}-message`;
 
   const avatar = document.createElement("div");
   avatar.className = "message-avatar";
-  avatar.textContent = role === "user" ? "U" : "N";
 
-  const body = document.createElement("div");
-  body.className = "message-content";
-  body.innerHTML = formatText(content);
+  avatar.textContent = role === "user" ? "You" : "N";
 
-  message.append(avatar, body);
+  const bubble = document.createElement("div");
+  bubble.className = "message-content";
 
-  elements.messages.appendChild(message);
-  scrollToBottom();
+  if (role === "assistant") {
+    bubble.innerHTML = formatText(content);
+  } else {
+    bubble.textContent = content;
+  }
 
-  return message;
+  wrapper.append(avatar, bubble);
+
+  elements.messages.appendChild(wrapper);
+
+  return wrapper;
 }
+
+/* =========================================
+   ADD MESSAGE TO CHAT
+========================================= */
 
 function addMessage(role, content) {
   const chat = getCurrentChat();
 
   if (!chat) return;
 
-  if (chat.messages.length === 0 && elements.welcome) {
-    elements.welcome.remove();
-  }
-
   chat.messages.push({
     role,
-    content
+    content,
+    timestamp: Date.now()
   });
 
-  updateChatTitle(chat);
-  saveChats();
+  if (role === "user") {
+    updateChatTitle(chat);
+  }
+
+  saveStorage();
   renderHistory();
 
   return addMessageToScreen(role, content);
 }
-
 /* =========================================
-   TYPING INDICATOR
+   BLOCK 9 — TYPING INDICATOR
 ========================================= */
 
-function showTyping() {
-  removeTyping();
+function showTypingIndicator() {
+  removeTypingIndicator();
 
   const typing = document.createElement("div");
 
-  typing.className = "message assistant";
-  typing.id = "typingIndicator";
+  typing.id = "nobleTyping";
+  typing.className = "message assistant-message";
 
-  const avatar = document.createElement("div");
-  avatar.className = "message-avatar";
-  avatar.textContent = "N";
+  typing.innerHTML = `
+    <div class="message-avatar">N</div>
 
-  const body = document.createElement("div");
-  body.className = "message-content";
+    <div class="message-content typing-indicator">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+  `;
 
-  const indicator = document.createElement("div");
-  indicator.className = "typing-indicator";
+  elements.messages?.appendChild(typing);
 
-  for (let i = 0; i < 3; i++) {
-    indicator.appendChild(document.createElement("span"));
-  }
-
-  body.appendChild(indicator);
-  typing.append(avatar, body);
-
-  elements.messages.appendChild(typing);
   scrollToBottom();
 }
 
-function removeTyping() {
-  $("typingIndicator")?.remove();
+/* =========================================
+   REMOVE TYPING INDICATOR
+========================================= */
+
+function removeTypingIndicator() {
+  $("nobleTyping")?.remove();
+}
+/* =========================================
+   BLOCK 10 — FILE ATTACHMENTS
+========================================= */
+
+function handleFiles(files) {
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf",
+    "text/plain"
+  ];
+
+  for (const file of Array.from(files)) {
+
+    if (selectedFiles.length >= 5) {
+      showToast("Maximum 5 files allowed.");
+      break;
+    }
+
+    if (!allowedTypes.includes(file.type)) {
+      showToast(`Unsupported file: ${file.name}`);
+      continue;
+    }
+
+    if (file.size > 8 * 1024 * 1024) {
+      showToast(`${file.name} is larger than 8 MB.`);
+      continue;
+    }
+
+    selectedFiles.push(file);
+  }
+
+  renderFilePreview();
 }
 
 /* =========================================
-   SEND MESSAGE
+   RENDER FILE PREVIEW
+========================================= */
+
+function renderFilePreview() {
+  if (!elements.filePreview) return;
+
+  elements.filePreview.innerHTML = "";
+
+  selectedFiles.forEach((file, index) => {
+    const chip = document.createElement("div");
+
+    chip.className = "file-preview";
+
+    const name = document.createElement("span");
+    name.textContent = file.name;
+
+    const remove = document.createElement("button");
+
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = "Remove file";
+
+    remove.addEventListener("click", () => {
+      selectedFiles.splice(index, 1);
+
+      renderFilePreview();
+    });
+
+    chip.append(name, remove);
+
+    elements.filePreview.appendChild(chip);
+  });
+}
+/* =========================================
+   BLOCK 11 — PERSONALITY SYSTEM
+========================================= */
+
+function getPersonalityInstruction() {
+  const instructions = {
+    balanced:
+      "Use a balanced, helpful, clear and natural communication style.",
+
+    friendly:
+      "Use a warm, friendly and encouraging communication style.",
+
+    professional:
+      "Use a professional, precise and structured communication style.",
+
+    funny:
+      "Use a witty, playful and humorous communication style when appropriate. Keep answers useful and respectful."
+  };
+
+  return instructions[profile.personality] ||
+    instructions.balanced;
+}
+/* =========================================
+   BLOCK 12 — SEND MESSAGE & BACKEND
 ========================================= */
 
 async function sendMessage() {
   if (isGenerating) return;
 
-  const text = elements.userInput.value.trim();
+  const text = elements.userInput?.value.trim();
 
-  if (!text && selectedFiles.length === 0) {
-    return;
-  }
+  if (!text && selectedFiles.length === 0) return;
 
   if (!getCurrentChat()) {
     createChat();
   }
 
   const chat = getCurrentChat();
-  const outgoingFiles = [...selectedFiles];
 
-  addMessage(
-    "user",
-    text || "Please analyze the attached file."
-  );
+  const userMessage =
+    text || "Please analyze the attached file.";
 
   elements.userInput.value = "";
   elements.userInput.style.height = "auto";
 
-  clearSelectedFiles();
+  addMessage("user", userMessage);
+
+  const filesToSend = [...selectedFiles];
+
+  selectedFiles = [];
+  renderFilePreview();
 
   isGenerating = true;
   controller = new AbortController();
 
-  if (elements.sendBtn) elements.sendBtn.hidden = true;
-  if (elements.stopBtn) elements.stopBtn.hidden = false;
+  elements.sendBtn?.classList.add("hidden");
+  elements.stopBtn?.classList.remove("hidden");
 
   setAvatarExpression("thinking");
-  setAvatarTalking(true);
+  setAvatarActivity("Thinking...");
 
-  showTyping();
+  showTypingIndicator();
 
   try {
+    const personalityMessage = {
+      role: "system",
+      content:
+        "Communication style preference: " +
+        getPersonalityInstruction() +
+        " Follow this style while following all higher-priority instructions."
+    };
+
+    const conversation = [
+      personalityMessage,
+      ...chat.messages.map((message) => ({
+        role: message.role,
+        content: message.content
+      }))
+    ];
+
     const formData = new FormData();
 
     formData.append(
       "messages",
-      JSON.stringify(chat.messages)
+      JSON.stringify(conversation)
     );
 
-    outgoingFiles.forEach(file => {
+    filesToSend.forEach((file) => {
       formData.append("files", file);
     });
 
@@ -638,44 +1013,47 @@ async function sendMessage() {
       }
     );
 
-    let data;
-
-    try {
-      data = await response.json();
-    } catch {
-      throw new Error("Invalid server response.");
-    }
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       throw new Error(
-        data.error || "The server returned an error."
+        data.error ||
+        data.message ||
+        `Server error: ${response.status}`
       );
     }
 
-    if (!data.reply) {
-      throw new Error("The AI returned an empty reply.");
+    const reply = data.reply || data.message;
+
+    if (!reply) {
+      throw new Error(
+        "The server returned an empty response."
+      );
     }
 
-    removeTyping();
-
-    const reply = String(data.reply);
+    removeTypingIndicator();
 
     addMessage("assistant", reply);
+
     updateAvatarExpressionFromReply(reply);
 
   } catch (error) {
-    removeTyping();
+    removeTypingIndicator();
 
     if (error.name === "AbortError") {
-      showToast("Generation stopped.");
+      setAvatarActivity("Generation stopped");
+      setAvatarExpression("idle");
+
     } else {
-      console.error("Chat error:", error);
+      console.error("Noble AI error:", error);
 
       addMessage(
         "assistant",
-        `Sorry, something went wrong: ${error.message}`
+        "Sorry, something went wrong. Please try again.\n\nError: " +
+        error.message
       );
 
+      setAvatarActivity("Connection issue");
       setAvatarExpression("confused");
     }
 
@@ -683,12 +1061,11 @@ async function sendMessage() {
     isGenerating = false;
     controller = null;
 
-    setAvatarTalking(false);
+    elements.sendBtn?.classList.remove("hidden");
+    elements.stopBtn?.classList.add("hidden");
 
-    if (elements.sendBtn) elements.sendBtn.hidden = false;
-    if (elements.stopBtn) elements.stopBtn.hidden = true;
-
-    elements.userInput.focus();
+    saveStorage();
+    scrollToBottom();
   }
 }
 
@@ -701,445 +1078,40 @@ function stopGeneration() {
     controller.abort();
   }
 }
-
 /* =========================================
-   FILE ATTACHMENTS
+   BLOCK 13 — VOICE INPUT
 ========================================= */
 
-function renderFilePreview() {
-  if (!elements.filePreview) return;
-
-  elements.filePreview.innerHTML = "";
-
-  selectedFiles.forEach((file, index) => {
-    const chip = document.createElement("div");
-    chip.className = "file-chip";
-
-    const name = document.createElement("span");
-    name.textContent = file.name;
-
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "✕";
-    remove.setAttribute("aria-label", "Remove file");
-
-    remove.addEventListener("click", () => {
-      selectedFiles.splice(index, 1);
-      renderFilePreview();
-    });
-
-    chip.append(name, remove);
-    elements.filePreview.appendChild(chip);
-  });
-}
-
-function clearSelectedFiles() {
-  selectedFiles = [];
-
-  if (elements.fileInput) {
-    elements.fileInput.value = "";
-  }
-
-  renderFilePreview();
-}
-
-function handleFiles(files) {
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/pdf",
-    "text/plain"
-  ];
-
-  for (const file of files) {
-    if (!allowedTypes.includes(file.type)) {
-      showToast(`${file.name}: Unsupported file type.`);
-      continue;
-    }
-
-    if (file.size > 8 * 1024 * 1024) {
-      showToast(`${file.name}: Maximum size is 8 MB.`);
-      continue;
-    }
-
-    if (selectedFiles.length >= 5) {
-      showToast("You can attach up to 5 files.");
-      break;
-    }
-
-    selectedFiles.push(file);
-  }
-
-  renderFilePreview();
-}
-
-/* =========================================
-   SIDEBAR
-========================================= */
-
-function openSidebar() {
-  elements.sidebar?.classList.add("open");
-  elements.sidebarBackdrop?.classList.add("active");
-}
-
-function closeSidebar() {
-  elements.sidebar?.classList.remove("open");
-  elements.sidebarBackdrop?.classList.remove("active");
-}
-
-/* =========================================
-   THEME
-========================================= */
-
-function applyTheme() {
-  document.body.classList.toggle(
-    "light",
-    settings.theme === "light"
-  );
-
-  if (elements.themeSelect) {
-    elements.themeSelect.value = settings.theme;
-  }
-}
-
-function toggleTheme() {
-  settings.theme =
-    settings.theme === "dark" ? "light" : "dark";
-
-  applyTheme();
-  saveSettings();
-}
-
-/* =========================================
-   SETTINGS
-========================================= */
-
-function openSettings() {
-  if (!elements.settingsModal) return;
-
-  elements.settingsModal.classList.add("active");
-
-  if (elements.themeSelect) {
-    elements.themeSelect.value = settings.theme;
-  }
-
-  if (elements.enterToSend) {
-    elements.enterToSend.checked = settings.enterToSend;
-  }
-}
-
-function closeSettings() {
-  elements.settingsModal?.classList.remove("active");
-}
-
-function saveSettingsChanges() {
-  if (elements.themeSelect) {
-    settings.theme = elements.themeSelect.value;
-  }
-
-  if (elements.enterToSend) {
-    settings.enterToSend = elements.enterToSend.checked;
-  }
-
-  applyTheme();
-  saveSettings();
-  closeSettings();
-
-  showToast("Settings saved.");
-}
-
-/* =========================================
-   ACCOUNT CUSTOMIZATION
-========================================= */
-
-function updateProfileDisplay() {
-  if (elements.sidebarProfileName) {
-    elements.sidebarProfileName.textContent =
-      profile.name || "Noble User";
-  }
-
-  if (elements.sidebarProfileStatus) {
-    elements.sidebarProfileStatus.textContent =
-      isPro ? "Pro Demo Account" : "Free Account";
-  }
-
-  if (elements.accountAvatarPreview) {
-    elements.accountAvatarPreview.innerHTML = "";
-  }
-
-  if (elements.sidebarProfileAvatar) {
-    elements.sidebarProfileAvatar.innerHTML = "";
-  }
-
-  if (profile.picture) {
-    const previewImage = document.createElement("img");
-    previewImage.src = profile.picture;
-    previewImage.alt = "Profile picture";
-
-    const sidebarImage = document.createElement("img");
-    sidebarImage.src = profile.picture;
-    sidebarImage.alt = "Profile picture";
-
-    elements.accountAvatarPreview?.appendChild(previewImage);
-    elements.sidebarProfileAvatar?.appendChild(sidebarImage);
-
-  } else {
-    const initial = (profile.name || "N")
-      .charAt(0)
-      .toUpperCase();
-
-    if (elements.accountAvatarPreview) {
-      elements.accountAvatarPreview.textContent = initial;
-    }
-
-    if (elements.sidebarProfileAvatar) {
-      elements.sidebarProfileAvatar.textContent = initial;
-    }
-  }
-
-  document.documentElement.style.setProperty(
-    "--accent",
-    profile.accent || "#a78bfa"
-  );
-}
-
-function openAccount() {
-  if (elements.profileNameInput) {
-    elements.profileNameInput.value = profile.name;
-  }
-
-  if (elements.usernameInput) {
-    elements.usernameInput.value = profile.username;
-  }
-
-  if (elements.accentColorInput) {
-    elements.accentColorInput.value = profile.accent;
-  }
-
-  if (elements.personalitySelect) {
-    elements.personalitySelect.value = profile.personality;
-  }
-
-  updateProfileDisplay();
-  elements.accountModal?.classList.add("active");
-}
-
-function closeAccount() {
-  elements.accountModal?.classList.remove("active");
-}
-
-function saveAccount() {
-  const name = elements.profileNameInput?.value.trim() || "";
-  const username = elements.usernameInput?.value.trim() || "";
-
-  if (!name) {
-    showToast("Please enter a display name.");
-    return;
-  }
-
-  profile.name = name.slice(0, 30);
-
-  profile.username = username
-    ? (username.startsWith("@") ? username : "@" + username)
-    : "@nobleuser";
-
-  profile.username = profile.username.slice(0, 21);
-
-  if (elements.accentColorInput) {
-    profile.accent = elements.accentColorInput.value;
-  }
-
-  if (elements.personalitySelect) {
-    profile.personality = elements.personalitySelect.value;
-  }
-
-  saveProfile();
-  updateProfileDisplay();
-  closeAccount();
-
-  showToast("Your profile has been saved!");
-}
-
-/* =========================================
-   PROFILE IMAGE
-========================================= */
-
-function processProfileImage(file) {
-  if (!file) return;
-
-  const allowed = [
-    "image/jpeg",
-    "image/png",
-    "image/webp"
-  ];
-
-  if (!allowed.includes(file.type)) {
-    showToast("Choose a JPG, PNG or WebP image.");
-    return;
-  }
-
-  if (file.size > 5 * 1024 * 1024) {
-    showToast("Profile picture must be under 5 MB.");
-    return;
-  }
-
-  const reader = new FileReader();
-
-  reader.onload = () => {
-    const image = new Image();
-
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      const maxSize = 256;
-
-      const scale = Math.min(
-        maxSize / image.width,
-        maxSize / image.height,
-        1
-      );
-
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-
-      const context = canvas.getContext("2d");
-
-      if (!context) {
-        showToast("Could not process this image.");
-        return;
-      }
-
-      context.drawImage(
-        image,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      );
-
-      profile.picture = canvas.toDataURL(
-        "image/jpeg",
-        0.78
-      );
-
-      updateProfileDisplay();
-
-      showToast(
-        "Profile picture ready. Save your profile to keep it."
-      );
-    };
-
-    image.onerror = () => {
-      showToast("Could not load this image.");
-    };
-
-    image.src = reader.result;
-  };
-
-  reader.onerror = () => {
-    showToast("Could not read this image.");
-  };
-
-  reader.readAsDataURL(file);
-}
-
-/* =========================================
-   NOBLE AI PRO — DEMO MODE
-========================================= */
-
-function updateProDisplay() {
-  if (elements.proStatusText) {
-    elements.proStatusText.textContent = isPro
-      ? "Noble AI Pro is Active"
-      : "You are using the Free version";
-  }
-
-  if (elements.proStatusDescription) {
-    elements.proStatusDescription.textContent = isPro
-      ? "Your demo Pro mode is enabled on this device."
-      : "Activate the Pro demo to preview the golden avatar.";
-  }
-
-  if (elements.activateProBtn) {
-    elements.activateProBtn.hidden = isPro;
-  }
-
-  if (elements.deactivateProBtn) {
-    elements.deactivateProBtn.hidden = !isPro;
-  }
-
-  if (elements.sidebarProfileStatus) {
-    elements.sidebarProfileStatus.textContent = isPro
-      ? "Pro Demo Account"
-      : "Free Account";
-  }
-
-  document.querySelectorAll(".noble-avatar").forEach(avatar => {
-    avatar.classList.toggle("pro", isPro);
-  });
-}
-
-function openPro() {
-  updateProDisplay();
-  elements.proModal?.classList.add("active");
-}
-
-function closePro() {
-  elements.proModal?.classList.remove("active");
-}
-
-function activatePro() {
-  isPro = true;
-
-  localStorage.setItem("noble_pro_demo", "true");
-
-  updateProDisplay();
-  updateProfileDisplay();
-
-  showToast("Noble AI Pro demo activated!");
-}
-
-function deactivatePro() {
-  isPro = false;
-
-  localStorage.setItem("noble_pro_demo", "false");
-
-  updateProDisplay();
-  updateProfileDisplay();
-
-  showToast("Pro demo deactivated.");
-}
-
-/* =========================================
-   VOICE INPUT
-========================================= */
-
-function setupVoice() {
-  if (!elements.voiceBtn) return;
-
+function startVoiceInput() {
   const SpeechRecognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    elements.voiceBtn.disabled = true;
-    elements.voiceBtn.title =
-      "Voice input is not supported in this browser.";
+    showToast(
+      "Voice input is not supported in this browser."
+    );
+    return;
+  }
+
+  if (recognition) {
+    recognition.stop();
+    recognition = null;
     return;
   }
 
   recognition = new SpeechRecognition();
 
-  recognition.continuous = false;
-  recognition.interimResults = true;
   recognition.lang = "en-IN";
+  recognition.interimResults = true;
+  recognition.continuous = false;
 
   recognition.onstart = () => {
-    elements.voiceBtn.classList.add("recording");
+    elements.voiceBtn?.classList.add("recording");
     showToast("Listening...");
   };
 
-  recognition.onresult = event => {
+  recognition.onresult = (event) => {
     let transcript = "";
 
     for (
@@ -1157,62 +1129,198 @@ function setupVoice() {
     );
   };
 
-  recognition.onerror = event => {
-    console.error("Voice input error:", event.error);
+  recognition.onerror = () => {
     showToast("Voice input failed. Try again.");
   };
 
   recognition.onend = () => {
-    elements.voiceBtn.classList.remove("recording");
+    elements.voiceBtn?.classList.remove("recording");
+    recognition = null;
   };
 
-  elements.voiceBtn.addEventListener("click", () => {
-    try {
-      recognition.start();
-    } catch (error) {
-      recognition.stop();
-    }
+  recognition.start();
+}
+/* =========================================
+   BLOCK 14 — PRO SYSTEM
+========================================= */
+
+function updateProUI() {
+  if (elements.proStatusText) {
+    elements.proStatusText.textContent =
+      isPro ? "Noble Pro Active" : "Free Plan";
+  }
+
+  if (elements.proStatusDescription) {
+    elements.proStatusDescription.textContent =
+      isPro
+        ? "Demo Pro status is enabled on this device."
+        : "You are currently using the free plan.";
+  }
+
+  if (elements.activateProBtn) {
+    elements.activateProBtn.classList.toggle("hidden", isPro);
+  }
+
+  if (elements.deactivateProBtn) {
+    elements.deactivateProBtn.classList.toggle("hidden", !isPro);
+  }
+
+  if (elements.customAvatarStatus) {
+    elements.customAvatarStatus.textContent =
+      isPro ? "PRO AVATAR" : "FREE AVATAR";
+  }
+
+  document.querySelectorAll(".noble-avatar").forEach((avatar) => {
+    avatar.classList.toggle("pro-avatar", isPro);
   });
 }
 
+function activatePro() {
+  isPro = true;
+
+  saveStorage();
+  updateProfileUI();
+
+  showToast("Demo Pro activated!");
+}
+
+function deactivatePro() {
+  isPro = false;
+
+  saveStorage();
+  updateProfileUI();
+
+  showToast("Demo Pro deactivated.");
+}
 /* =========================================
-   SUGGESTIONS
+   BLOCK 15 — SUGGESTIONS & INPUT
 ========================================= */
 
-function setupSuggestions() {
-  document.querySelectorAll(
-    ".suggestion, .suggestion-btn"
-  ).forEach(button => {
-    button.addEventListener("click", () => {
-      const prompt =
-        button.dataset.prompt ||
-        button.textContent.trim();
+function handleSuggestion(event) {
+  const suggestion = event.target.closest(".suggestion");
 
-      if (!prompt) return;
+  if (!suggestion) return;
 
-      elements.userInput.value = prompt;
-      elements.userInput.focus();
+  const text =
+    suggestion.dataset.prompt ||
+    suggestion.textContent.trim();
 
-      elements.userInput.dispatchEvent(
-        new Event("input")
-      );
-    });
-  });
+  if (!text) return;
+
+  elements.userInput.value = text;
+  elements.userInput.focus();
+
+  elements.userInput.dispatchEvent(
+    new Event("input")
+  );
 }
 
 /* =========================================
-   INPUT HANDLING
+   INPUT AUTO RESIZE
 ========================================= */
 
-function setupInput() {
-  on(elements.userInput, "input", () => {
-    elements.userInput.style.height = "auto";
+function resizeInput() {
+  if (!elements.userInput) return;
 
-    elements.userInput.style.height =
-      Math.min(elements.userInput.scrollHeight, 180) + "px";
+  elements.userInput.style.height = "auto";
+
+  elements.userInput.style.height =
+    Math.min(elements.userInput.scrollHeight, 180) + "px";
+}
+/* =========================================
+   BLOCK 16 — COLOR PRESETS
+========================================= */
+
+function handleColorPreset(event) {
+  const button = event.target.closest(".color-preset");
+
+  if (!button) return;
+
+  const color = button.dataset.color;
+
+  if (!color) return;
+
+  profile.accent = color;
+
+  if (elements.accentColorInput) {
+    elements.accentColorInput.value = color;
+  }
+
+  document.documentElement.style.setProperty(
+    "--accent",
+    color
+  );
+
+  document.querySelectorAll(".color-preset").forEach((item) => {
+    item.classList.toggle("active", item === button);
+  });
+}
+/* =========================================
+   BLOCK 17 — EVENTS SYSTEM
+========================================= */
+
+function bindEvents() {
+
+  /* Sidebar */
+
+  elements.menuBtn?.addEventListener(
+    "click",
+    openSidebar
+  );
+
+  elements.closeSidebarBtn?.addEventListener(
+    "click",
+    closeSidebar
+  );
+
+  elements.sidebarBackdrop?.addEventListener(
+    "click",
+    closeSidebar
+  );
+
+  elements.newChatBtn?.addEventListener(
+    "click",
+    newChat
+  );
+
+  /* Chat */
+
+  elements.sendBtn?.addEventListener(
+    "click",
+    sendMessage
+  );
+
+  elements.stopBtn?.addEventListener(
+    "click",
+    stopGeneration
+  );
+
+  /* Attachments */
+
+  elements.attachBtn?.addEventListener("click", () => {
+    elements.fileInput?.click();
   });
 
-  on(elements.userInput, "keydown", event => {
+  elements.fileInput?.addEventListener("change", (event) => {
+    handleFiles(event.target.files);
+    event.target.value = "";
+  });
+
+  /* Voice */
+
+  elements.voiceBtn?.addEventListener(
+    "click",
+    startVoiceInput
+  );
+
+  /* Input */
+
+  elements.userInput?.addEventListener(
+    "input",
+    resizeInput
+  );
+
+  elements.userInput?.addEventListener("keydown", (event) => {
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
@@ -1223,166 +1331,208 @@ function setupInput() {
     }
   });
 
-  on(elements.sendBtn, "click", sendMessage);
-  on(elements.stopBtn, "click", stopGeneration);
-}
+  /* Theme */
 
-/* =========================================
-   FILE INPUT EVENTS
-========================================= */
+  elements.themeBtn?.addEventListener(
+    "click",
+    toggleTheme
+  );
 
-function setupAttachments() {
-  on(elements.attachBtn, "click", () => {
-    elements.fileInput?.click();
-  });
+  elements.topThemeBtn?.addEventListener(
+    "click",
+    toggleTheme
+  );
 
-  on(elements.fileInput, "change", event => {
-    handleFiles(Array.from(event.target.files || []));
-  });
-}
+  /* Settings */
 
-/* =========================================
-   SIDEBAR EVENTS
-========================================= */
-
-function setupSidebar() {
-  on(elements.menuBtn, "click", openSidebar);
-  on(elements.closeSidebarBtn, "click", closeSidebar);
-  on(elements.sidebarBackdrop, "click", closeSidebar);
-  on(elements.newChatBtn, "click", newChat);
-}
-
-/* =========================================
-   THEME EVENTS
-========================================= */
-
-function setupTheme() {
-  on(elements.themeBtn, "click", toggleTheme);
-  on(elements.topThemeBtn, "click", toggleTheme);
-}
-
-/* =========================================
-   SETTINGS EVENTS
-========================================= */
-
-function setupSettings() {
-  on(elements.settingsBtn, "click", openSettings);
-  on(elements.closeSettingsBtn, "click", closeSettings);
-  on(elements.saveSettingsBtn, "click", saveSettingsChanges);
-}
-
-/* =========================================
-   ACCOUNT EVENTS
-========================================= */
-
-function setupAccount() {
-  on(elements.accountBtn, "click", openAccount);
-  on(elements.closeAccountBtn, "click", closeAccount);
-  on(elements.saveAccountBtn, "click", saveAccount);
-
-  on(elements.profileImageInput, "change", event => {
-    const file = event.target.files?.[0];
-
-    if (file) {
-      processProfileImage(file);
+  elements.settingsBtn?.addEventListener("click", () => {
+    if (elements.themeSelect) {
+      elements.themeSelect.value = settings.theme;
     }
 
-    event.target.value = "";
+    if (elements.enterToSend) {
+      elements.enterToSend.checked = settings.enterToSend;
+    }
+
+    openModal(elements.settingsModal);
+    closeSidebar();
   });
-}
 
-/* =========================================
-   PRO EVENTS
-========================================= */
+  elements.closeSettingsBtn?.addEventListener(
+    "click",
+    () => closeModal(elements.settingsModal)
+  );
 
-function setupPro() {
-  on(elements.proBtn, "click", openPro);
-  on(elements.closeProBtn, "click", closePro);
-  on(elements.activateProBtn, "click", activatePro);
-  on(elements.deactivateProBtn, "click", deactivatePro);
-}
+  elements.saveSettingsBtn?.addEventListener(
+    "click",
+    saveSettings
+  );
 
-/* =========================================
-   MODAL CLOSE HANDLING
-========================================= */
+  /* Account */
 
-function setupModalClosing() {
+  elements.accountBtn?.addEventListener("click", () => {
+    updateProfileUI();
+    openModal(elements.accountModal);
+    closeSidebar();
+  });
+
+  elements.closeAccountBtn?.addEventListener(
+    "click",
+    () => closeModal(elements.accountModal)
+  );
+
+  elements.saveAccountBtn?.addEventListener(
+    "click",
+    saveProfile
+  );
+
+  elements.profileNameInput?.addEventListener(
+    "input",
+    previewProfile
+  );
+
+  elements.accentColorInput?.addEventListener("input", (event) => {
+    document.documentElement.style.setProperty(
+      "--accent",
+      event.target.value
+    );
+  });
+
+  elements.profileImageInput?.addEventListener(
+    "change",
+    handleProfileImage
+  );
+
+  elements.personalitySelect?.addEventListener(
+    "change",
+    (event) => {
+      profile.personality = event.target.value;
+    }
+  );
+
+  document.addEventListener(
+    "click",
+    handleColorPreset
+  );
+
+  /* Pro */
+
+  elements.proBtn?.addEventListener("click", () => {
+    updateProUI();
+    openModal(elements.proModal);
+    closeSidebar();
+  });
+
+  elements.closeProBtn?.addEventListener(
+    "click",
+    () => closeModal(elements.proModal)
+  );
+
+  elements.activateProBtn?.addEventListener(
+    "click",
+    activatePro
+  );
+
+  elements.deactivateProBtn?.addEventListener(
+    "click",
+    deactivatePro
+  );
+
+  /* Personality shortcut */
+
+  elements.openPersonalityFromSettings?.addEventListener(
+    "click",
+    () => {
+      closeModal(elements.settingsModal);
+      updateProfileUI();
+      openModal(elements.accountModal);
+
+      setTimeout(() => {
+        elements.personalitySelect?.focus();
+      }, 100);
+    }
+  );
+
+  /* Suggestions */
+
+  elements.welcome?.addEventListener(
+    "click",
+    handleSuggestion
+  );
+
+  /* Keyboard shortcuts */
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeSidebar();
+      closeAllModals();
+    }
+  });
+
+  /* Close modal by clicking outside */
+
   [
     elements.settingsModal,
     elements.accountModal,
     elements.proModal
-  ].forEach(modal => {
-    if (!modal) return;
-
-    modal.addEventListener("click", event => {
+  ].forEach((modal) => {
+    modal?.addEventListener("click", (event) => {
       if (event.target === modal) {
-        modal.classList.remove("active");
+        closeModal(modal);
       }
     });
   });
-
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      closeSidebar();
-      closeSettings();
-      closeAccount();
-      closePro();
-    }
-  });
 }
-
 /* =========================================
-   APPLICATION INITIALIZATION
+   BLOCK 18 — INITIALIZATION
 ========================================= */
 
 function initializeNoble() {
+
+  /* Load saved data */
+
   loadStorage();
+
+  /* Restore or create chat */
+
+  if (!chats.length) {
+    createChat();
+  } else {
+    currentChatId = chats[0].id;
+  }
+
+  /* Apply saved settings */
 
   applyTheme();
 
-  if (chats.length > 0) {
-    currentChatId = chats[0].id;
-  } else {
-    createChat();
-  }
+  /* Update account and Pro UI */
+
+  updateProfileUI();
+
+  /* Render chat interface */
 
   renderHistory();
   renderMessages();
 
-  updateProfileDisplay();
-  updateProDisplay();
+  /* Connect all events */
 
-  setupInput();
-  setupAttachments();
-  setupSidebar();
-  setupTheme();
-  setupSettings();
-  setupAccount();
-  setupPro();
-  setupModalClosing();
-  setupSuggestions();
-  setupVoice();
+  bindEvents();
 
-  if (elements.sendBtn) {
-    elements.sendBtn.hidden = false;
-  }
+  /* Default avatar state */
 
-  if (elements.stopBtn) {
-    elements.stopBtn.hidden = true;
-  }
+  setAvatarExpression("idle");
 
-  console.log("Noble AI initialized successfully.");
+  setAvatarActivity(
+    "Online • Ready to help"
+  );
+
+  console.log(
+    "Noble AI initialized successfully."
+  );
 }
 
 /* =========================================
    START NOBLE AI
 ========================================= */
 
-if (document.readyState === "loading") {
-  document.addEventListener(
-    "DOMContentLoaded",
-    initializeNoble
-  );
-} else {
-  initializeNoble();
-       }
+initializeNoble();
