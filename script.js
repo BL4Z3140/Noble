@@ -23,11 +23,142 @@ let isMuted = false;
 let recognition = null;
 let isListening = false;
 let isSpeaking = false;
-let speechQueue = false;
 
 const SpeechRecognition =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
+
+/* ---------------------------
+   SAFE HELPERS
+--------------------------- */
+
+function safeClick(id, callback) {
+  const element = $(id);
+  if (element) element.addEventListener("click", callback);
+}
+
+function setHidden(id, hidden) {
+  const element = $(id);
+  if (element) element.hidden = hidden;
+}
+
+function setText(id, text) {
+  const element = $(id);
+  if (element) element.textContent = text;
+}
+
+/* ---------------------------
+   THEME SYSTEM
+--------------------------- */
+
+function applyTheme(theme) {
+  const selectedTheme =
+    theme === "light" ? "light" : "dark";
+
+  document.body.dataset.theme = selectedTheme;
+
+  document.documentElement.style.colorScheme =
+    selectedTheme;
+
+  localStorage.setItem("noble_theme", selectedTheme);
+
+  const button = $("themeToggleBtn");
+
+  if (button) {
+    button.textContent =
+      selectedTheme === "dark" ? "☀️" : "🌙";
+
+    button.title =
+      selectedTheme === "dark"
+        ? "Switch to Light Mode"
+        : "Switch to Dark Mode";
+  }
+}
+
+function toggleTheme() {
+  const current =
+    document.body.dataset.theme || "dark";
+
+  applyTheme(current === "dark" ? "light" : "dark");
+}
+
+/* ---------------------------
+   AVATAR SYSTEM
+--------------------------- */
+
+function setAvatarExpression(expression) {
+  const avatars = [
+    $("nobleAvatar"),
+    $("voiceAvatar")
+  ].filter(Boolean);
+
+  const allowed = [
+    "idle",
+    "speaking",
+    "listening",
+    "happy",
+    "thinking",
+    "sad"
+  ];
+
+  if (!allowed.includes(expression)) {
+    expression = "idle";
+  }
+
+  avatars.forEach((avatar) => {
+    avatar.dataset.expression = expression;
+
+    avatar.classList.remove(...allowed);
+    avatar.classList.add(expression);
+  });
+
+  const presence = $("presenceStatus");
+
+  if (presence) {
+    const labels = {
+      idle: "Ready to chat",
+      speaking: "Speaking...",
+      listening: "Listening...",
+      happy: "Feeling great",
+      thinking: "Thinking...",
+      sad: "Something went wrong"
+    };
+
+    presence.textContent = labels[expression] || "Ready";
+  }
+}
+
+function getExpression(text) {
+  const lower = text.toLowerCase();
+
+  if (
+    /sorry|unfortunately|sad|problem|failed|error/.test(lower)
+  ) {
+    return "sad";
+  }
+
+  if (
+    /awesome|great|congratulations|excellent|wonderful|happy/.test(lower)
+  ) {
+    return "happy";
+  }
+
+  if (
+    /thinking|let me think|analyzing|considering/.test(lower)
+  ) {
+    return "thinking";
+  }
+
+  return "idle";
+}
+
+function setVoiceCaption(text) {
+  setText("voiceCaption", text);
+}
+
+function setVoiceStatus(text) {
+  setText("voiceStatus", text);
+}
 
 /* ---------------------------
    CHAT STORAGE
@@ -35,7 +166,10 @@ const SpeechRecognition =
 
 function saveChats() {
   try {
-    localStorage.setItem("noble_chats", JSON.stringify(chats));
+    localStorage.setItem(
+      "noble_chats",
+      JSON.stringify(chats)
+    );
   } catch (error) {
     console.error("Chat save error:", error);
   }
@@ -43,7 +177,10 @@ function saveChats() {
 
 function loadChats() {
   try {
-    chats = JSON.parse(localStorage.getItem("noble_chats") || "[]");
+    chats = JSON.parse(
+      localStorage.getItem("noble_chats") || "[]"
+    );
+
     if (!Array.isArray(chats)) chats = [];
   } catch {
     chats = [];
@@ -54,10 +191,15 @@ function loadChats() {
 
 function renderHistory() {
   const box = $("chatHistory");
+  if (!box) return;
+
   box.replaceChildren();
 
   if (!chats.length) {
-    box.innerHTML = '<div class="history-empty">No conversations yet</div>';
+    const empty = document.createElement("div");
+    empty.className = "history-empty";
+    empty.textContent = "No conversations yet";
+    box.appendChild(empty);
     return;
   }
 
@@ -68,6 +210,11 @@ function renderHistory() {
     const item = document.createElement("button");
     item.className = "history-item";
     item.textContent = chat.title || "New Chat";
+
+    if (currentChat === chat.id) {
+      item.classList.add("active");
+    }
+
     item.onclick = () => loadChat(chat.id);
 
     const remove = document.createElement("button");
@@ -75,7 +222,9 @@ function renderHistory() {
     remove.textContent = "×";
     remove.title = "Delete chat";
 
-    remove.onclick = () => {
+    remove.onclick = (event) => {
+      event.stopPropagation();
+
       chats = chats.filter((c) => c.id !== chat.id);
 
       if (currentChat === chat.id) {
@@ -112,7 +261,9 @@ function createChat() {
 
 function ensureChat() {
   if (currentChat) {
-    const existing = chats.find((c) => c.id === currentChat);
+    const existing = chats.find(
+      (c) => c.id === currentChat
+    );
 
     if (existing) {
       activeChat = existing.messages;
@@ -139,6 +290,7 @@ function loadChat(id) {
     addMessage(message.content, message.role, false);
   });
 
+  renderHistory();
   closeSidebar();
 }
 
@@ -152,10 +304,15 @@ function newChat() {
   selectedFiles = [];
 
   renderFilePreview();
-  input.value = "";
 
-  messagesBox.replaceChildren(welcome);
+  if (input) input.value = "";
+
+  if (messagesBox && welcome) {
+    messagesBox.replaceChildren(welcome);
+  }
+
   renderHistory();
+  setAvatarExpression("idle");
 }
 
 /* ---------------------------
@@ -163,15 +320,28 @@ function newChat() {
 --------------------------- */
 
 function addMessage(text, role, save = true) {
-  if (welcome.parentNode) {
+  if (!messagesBox) return null;
+
+  if (welcome && welcome.parentNode) {
     welcome.remove();
   }
 
   const message = document.createElement("div");
-  message.className = `message ${role}`;
-  message.textContent = text;
 
+  message.className =
+    `message ${role === "ai" ? "assistant" : role}`;
+
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = role === "ai" ? "✦" : "👤";
+
+  const content = document.createElement("div");
+  content.className = "message-content";
+  content.textContent = text;
+
+  message.append(avatar, content);
   messagesBox.appendChild(message);
+
   messagesBox.scrollTop = messagesBox.scrollHeight;
 
   if (save) {
@@ -182,7 +352,10 @@ function addMessage(text, role, save = true) {
       content: text
     });
 
-    if (role === "user" && chat.title === "New Chat") {
+    if (
+      role === "user" &&
+      chat.title === "New Chat"
+    ) {
       chat.title = text.slice(0, 35) || "New Chat";
     }
 
@@ -200,7 +373,7 @@ function addMessage(text, role, save = true) {
 --------------------------- */
 
 function openFilePicker() {
-  fileInput.click();
+  if (fileInput) fileInput.click();
 }
 
 function addFiles(files) {
@@ -235,6 +408,8 @@ function addFiles(files) {
 }
 
 function renderFilePreview() {
+  if (!filePreview) return;
+
   filePreview.replaceChildren();
 
   selectedFiles.forEach((file, index) => {
@@ -258,10 +433,12 @@ function renderFilePreview() {
   });
 }
 
-fileInput.addEventListener("change", () => {
-  addFiles(Array.from(fileInput.files || []));
-  fileInput.value = "";
-});
+if (fileInput) {
+  fileInput.addEventListener("change", () => {
+    addFiles(Array.from(fileInput.files || []));
+    fileInput.value = "";
+  });
+}
 
 /* ---------------------------
    SEND MESSAGE
@@ -274,17 +451,21 @@ async function sendMessage(textOverride = null) {
       : input.value
   ).trim();
 
-  if ((!text && selectedFiles.length === 0) || isGenerating) {
+  if (
+    (!text && selectedFiles.length === 0) ||
+    isGenerating
+  ) {
     return;
   }
 
-  const chat = ensureChat();
+  ensureChat();
 
   const outgoingFiles = [...selectedFiles];
+
   selectedFiles = [];
   renderFilePreview();
 
-  if (textOverride === null) {
+  if (textOverride === null && input) {
     input.value = "";
   }
 
@@ -293,8 +474,8 @@ async function sendMessage(textOverride = null) {
     "user"
   );
 
-  $("sendBtn").hidden = true;
-  $("stopBtn").hidden = false;
+  setHidden("sendBtn", true);
+  setHidden("stopBtn", false);
 
   isGenerating = true;
   controller = new AbortController();
@@ -326,7 +507,9 @@ async function sendMessage(textOverride = null) {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Request failed.");
+      throw new Error(
+        data.error || "Request failed."
+      );
     }
 
     const reply =
@@ -336,13 +519,14 @@ async function sendMessage(textOverride = null) {
 
     addMessage(reply, "ai");
 
-    setAvatarExpression(getExpression(reply));
+    const expression = getExpression(reply);
 
-    if (voiceActive) {
+    setAvatarExpression(expression);
+
+    if (voiceActive && !isMuted) {
       speakReply(reply);
     } else {
       setVoiceCaption("I'm listening. Talk to me.");
-      setAvatarExpression("idle");
     }
 
   } catch (error) {
@@ -360,10 +544,10 @@ async function sendMessage(textOverride = null) {
     isGenerating = false;
     controller = null;
 
-    $("sendBtn").hidden = false;
-    $("stopBtn").hidden = true;
+    setHidden("sendBtn", false);
+    setHidden("stopBtn", true);
 
-    if (voiceActive && !isSpeaking) {
+    if (voiceActive && !isMuted && !isSpeaking) {
       setAvatarExpression("listening");
       restartRecognition();
     }
@@ -382,12 +566,12 @@ function stopGeneration() {
 
   isGenerating = false;
 
-  $("sendBtn").hidden = false;
-  $("stopBtn").hidden = true;
+  setHidden("sendBtn", false);
+  setHidden("stopBtn", true);
 
   stopSpeaking();
 
-  if (voiceActive) {
+  if (voiceActive && !isMuted) {
     setVoiceCaption("I'm listening.");
     setAvatarExpression("listening");
     restartRecognition();
@@ -409,12 +593,16 @@ function startVoiceMode() {
   voiceActive = true;
   isMuted = false;
 
-  $("voiceOverlay").classList.add("active");
-  $("voiceOverlay").setAttribute("aria-hidden", "false");
+  $("voiceOverlay")?.classList.add("active");
+  $("voiceOverlay")?.setAttribute("aria-hidden", "false");
 
-  $("muteBtn").classList.remove("muted");
-  $("muteBtn").querySelector("span").textContent = "🎙";
-  $("muteBtn").querySelector("small").textContent = "Mute";
+  $("muteBtn")?.classList.remove("muted");
+
+  const muteIcon = $("muteBtn")?.querySelector("span");
+  const muteLabel = $("muteBtn")?.querySelector("small");
+
+  if (muteIcon) muteIcon.textContent = "🎙";
+  if (muteLabel) muteLabel.textContent = "Mute";
 
   setVoiceCaption("I'm listening. Talk to me.");
   setVoiceStatus("Listening");
@@ -431,8 +619,8 @@ function stopVoiceMode() {
   stopRecognition();
   stopSpeaking();
 
-  $("voiceOverlay").classList.remove("active");
-  $("voiceOverlay").setAttribute("aria-hidden", "true");
+  $("voiceOverlay")?.classList.remove("active");
+  $("voiceOverlay")?.setAttribute("aria-hidden", "true");
 
   setAvatarExpression("idle");
 }
@@ -444,16 +632,18 @@ function toggleMute() {
 
   const button = $("muteBtn");
 
-  button.classList.toggle("muted", isMuted);
-  button.querySelector("span").textContent =
-    isMuted ? "🔇" : "🎙";
+  button?.classList.toggle("muted", isMuted);
 
-  button.querySelector("small").textContent =
-    isMuted ? "Unmute" : "Mute";
+  const icon = button?.querySelector("span");
+  const label = button?.querySelector("small");
+
+  if (icon) icon.textContent = isMuted ? "🔇" : "🎙";
+  if (label) label.textContent = isMuted ? "Unmute" : "Mute";
 
   if (isMuted) {
     stopRecognition();
     stopSpeaking();
+
     setVoiceStatus("Muted");
     setVoiceCaption("Microphone muted.");
     setAvatarExpression("idle");
@@ -461,6 +651,7 @@ function toggleMute() {
     setVoiceStatus("Listening");
     setVoiceCaption("I'm listening. Talk to me.");
     setAvatarExpression("listening");
+
     startRecognition();
   }
 }
@@ -520,14 +711,24 @@ function createRecognition() {
   recognition.onend = () => {
     isListening = false;
 
-    if (voiceActive && !isMuted && !isSpeaking && !isGenerating) {
+    if (
+      voiceActive &&
+      !isMuted &&
+      !isSpeaking &&
+      !isGenerating
+    ) {
       restartRecognition();
     }
   };
 }
 
 function startRecognition() {
-  if (!recognition || !voiceActive || isMuted || isListening) {
+  if (
+    !recognition ||
+    !voiceActive ||
+    isMuted ||
+    isListening
+  ) {
     return;
   }
 
@@ -551,7 +752,12 @@ function stopRecognition() {
 }
 
 function restartRecognition() {
-  if (!voiceActive || isMuted || isSpeaking || isGenerating) {
+  if (
+    !voiceActive ||
+    isMuted ||
+    isSpeaking ||
+    isGenerating
+  ) {
     return;
   }
 
@@ -565,17 +771,20 @@ function restartRecognition() {
 }
 
 /* ---------------------------
-   VOICE OUTPUT
+   SPEECH OUTPUT
 --------------------------- */
 
 function speakReply(text) {
-  if (!("speechSynthesis" in window) || !voiceActive || isMuted) {
+  if (
+    !("speechSynthesis" in window) ||
+    !voiceActive ||
+    isMuted
+  ) {
     return;
   }
 
   stopRecognition();
 
-  speechQueue = true;
   isSpeaking = true;
 
   setVoiceStatus("Speaking");
@@ -605,27 +814,23 @@ function speakReply(text) {
     setAvatarExpression("speaking");
   };
 
-  utterance.onend = () => {
-    finishSpeaking();
-  };
-
-  utterance.onerror = (event) => {
-    console.error("Speech error:", event.error);
-    finishSpeaking();
-  };
+  utterance.onend = finishSpeaking;
+  utterance.onerror = finishSpeaking;
 
   speechSynthesis.speak(utterance);
 }
 
 function finishSpeaking() {
   isSpeaking = false;
-  speechQueue = false;
 
   if (!voiceActive) return;
 
   setVoiceStatus(isMuted ? "Muted" : "Listening");
   setVoiceCaption("I'm listening. Talk to me.");
-  setAvatarExpression(isMuted ? "idle" : "listening");
+
+  setAvatarExpression(
+    isMuted ? "idle" : "listening"
+  );
 
   restartRecognition();
 }
@@ -636,55 +841,6 @@ function stopSpeaking() {
   }
 
   isSpeaking = false;
-  speechQueue = false;
-}
-
-/* ---------------------------
-   AVATAR EXPRESSIONS
---------------------------- */
-
-function setAvatarExpression(expression) {
-  const avatar = $("nobleAvatar");
-
-  avatar.classList.remove(
-    "idle",
-    "speaking",
-    "listening",
-    "happy",
-    "thinking",
-    "sad"
-  );
-
-  avatar.classList.add(expression);
-}
-
-function getExpression(text) {
-  const lower = text.toLowerCase();
-
-  if (
-    lower.includes("sorry") ||
-    lower.includes("unfortunately")
-  ) {
-    return "sad";
-  }
-
-  if (
-    lower.includes("great") ||
-    lower.includes("awesome") ||
-    lower.includes("congratulations")
-  ) {
-    return "happy";
-  }
-
-  return "idle";
-}
-
-function setVoiceCaption(text) {
-  $("voiceCaption").textContent = text;
-}
-
-function setVoiceStatus(text) {
-  $("voiceStatus").textContent = text;
 }
 
 /* ---------------------------
@@ -692,17 +848,17 @@ function setVoiceStatus(text) {
 --------------------------- */
 
 function openSidebar() {
-  sidebar.classList.add("active");
+  sidebar?.classList.add("open", "active");
 }
 
 function closeSidebar() {
-  sidebar.classList.remove("active");
+  sidebar?.classList.remove("open", "active");
 }
 
-$("menuBtn").addEventListener("click", openSidebar);
-$("closeSidebarBtn").addEventListener("click", closeSidebar);
+safeClick("menuBtn", openSidebar);
+safeClick("closeSidebarBtn", closeSidebar);
 
-$("newChatBtn").addEventListener("click", () => {
+safeClick("newChatBtn", () => {
   newChat();
   closeSidebar();
 });
@@ -711,38 +867,74 @@ $("newChatBtn").addEventListener("click", () => {
    SETTINGS
 --------------------------- */
 
-$("settingsBtn").addEventListener("click", () => {
-  $("settingsModal").classList.add("show");
+safeClick("settingsBtn", () => {
+  $("settingsModal")?.classList.add("show", "active");
   closeSidebar();
 });
 
-$("closeSettingsBtn").addEventListener("click", () => {
-  $("settingsModal").classList.remove("show");
+safeClick("closeSettingsBtn", () => {
+  $("settingsModal")?.classList.remove("show", "active");
 });
 
-$("saveSettingsBtn").addEventListener("click", () => {
-  localStorage.setItem(
-    "noble_model",
-    $("modelInput").value.trim()
-  );
+safeClick("saveSettingsBtn", () => {
+  const model = $("modelInput")?.value.trim();
 
-  $("settingsModal").classList.remove("show");
+  if (model) {
+    localStorage.setItem("noble_model", model);
+  }
+
+  $("settingsModal")?.classList.remove("show", "active");
 });
 
 /* ---------------------------
-   SEARCH HISTORY
+   PRO MODAL
 --------------------------- */
 
-$("historySearch").addEventListener("input", (event) => {
-  const query = event.target.value.toLowerCase();
+function openProModal() {
+  $("proModal")?.classList.add("active", "show");
+}
 
-  document.querySelectorAll(".history-row").forEach((row) => {
-    const title = row.querySelector(".history-item")
-      .textContent.toLowerCase();
+function closeProModal() {
+  $("proModal")?.classList.remove("active", "show");
+}
 
-    row.style.display = title.includes(query) ? "flex" : "none";
-  });
+safeClick("proBtn", openProModal);
+safeClick("proSidebarBtn", () => {
+  closeSidebar();
+  openProModal();
 });
+
+safeClick("closeProBtn", closeProModal);
+
+safeClick("proLearnBtn", () => {
+  alert("Noble AI Pro information coming soon!");
+});
+
+/* ---------------------------
+   THEME BUTTON
+--------------------------- */
+
+safeClick("themeToggleBtn", toggleTheme);
+
+/* ---------------------------
+   HISTORY SEARCH
+--------------------------- */
+
+safeClick("historySearch", () => {});
+
+if ($("historySearch")) {
+  $("historySearch").addEventListener("input", (event) => {
+    const query = event.target.value.toLowerCase();
+
+    document.querySelectorAll(".history-row").forEach((row) => {
+      const title =
+        row.querySelector(".history-item")?.textContent.toLowerCase() || "";
+
+      row.style.display =
+        title.includes(query) ? "flex" : "none";
+    });
+  });
+}
 
 /* ---------------------------
    SUGGESTIONS
@@ -750,7 +942,11 @@ $("historySearch").addEventListener("input", (event) => {
 
 document.querySelectorAll(".suggestion").forEach((button) => {
   button.addEventListener("click", () => {
-    input.value = button.dataset.prompt || button.textContent;
+    if (!input) return;
+
+    input.value =
+      button.dataset.prompt || button.textContent;
+
     sendMessage();
   });
 });
@@ -759,52 +955,55 @@ document.querySelectorAll(".suggestion").forEach((button) => {
    BUTTON CONNECTIONS
 --------------------------- */
 
-$("sendBtn").addEventListener("click", () => {
-  sendMessage();
-});
+safeClick("sendBtn", () => sendMessage());
+safeClick("stopBtn", stopGeneration);
 
-$("stopBtn").addEventListener("click", stopGeneration);
+safeClick("attachBtn", openFilePicker);
+safeClick("voiceAttachBtn", openFilePicker);
 
-$("attachBtn").addEventListener("click", openFilePicker);
-$("voiceAttachBtn").addEventListener("click", openFilePicker);
+safeClick("voiceMainBtn", startVoiceMode);
+safeClick("voiceCloseBtn", stopVoiceMode);
+safeClick("voiceEndBtn", stopVoiceMode);
+safeClick("muteBtn", toggleMute);
 
-$("voiceMainBtn").addEventListener("click", startVoiceMode);
-$("voiceCloseBtn").addEventListener("click", stopVoiceMode);
-$("voiceEndBtn").addEventListener("click", stopVoiceMode);
-$("muteBtn").addEventListener("click", toggleMute);
+safeClick("moreBtn", openSidebar);
 
-input.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    sendMessage();
-  }
-});
-
-$("moreBtn").addEventListener("click", () => {
-  openSidebar();
-});
-
-$("helpBtn").addEventListener("click", () => {
+safeClick("helpBtn", () => {
   alert("Welcome to Noble AI!");
 });
+
+if (input) {
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+}
 
 /* ---------------------------
    INITIALIZATION
 --------------------------- */
 
 function initialize() {
+  applyTheme(
+    localStorage.getItem("noble_theme") || "dark"
+  );
+
   loadChats();
 
   const savedModel = localStorage.getItem("noble_model");
 
-  if (savedModel) {
+  if (savedModel && $("modelInput")) {
     $("modelInput").value = savedModel;
   }
 
   if ("speechSynthesis" in window) {
     speechSynthesis.getVoices();
   }
+
+  setAvatarExpression("idle");
 }
 
 initialize();
-    
+      
