@@ -1,20 +1,19 @@
 
 "use strict";
 
-const $ = (id) => document.getElementById(id);
-const BACKEND_URL = "https://noble-ai-13ol.onrender.com";
+/* =====================================
+   NOBLE AI — COMPLETE SCRIPT
+===================================== */
 
-const sidebar = $("sidebar");
-const messagesBox = $("messages");
-const input = $("userInput");
-const fileInput = $("fileInput");
-const filePreview = $("filePreview");
+const $ = (id) => document.getElementById(id);
+
+const BACKEND_URL = "https://noble-ai-13ol.onrender.com";
 
 let chats = [];
 let activeChat = [];
 let currentChat = null;
-let selectedFiles = [];
 
+let selectedFiles = [];
 let controller = null;
 let isGenerating = false;
 
@@ -29,23 +28,34 @@ const SpeechRecognition =
   window.SpeechRecognition ||
   window.webkitSpeechRecognition;
 
-/* -------------------------
-   SAFE HELPERS
-------------------------- */
+
+/* =====================================
+   HELPERS
+===================================== */
 
 function on(id, event, callback) {
   const element = $(id);
-  if (element) element.addEventListener(event, callback);
-}
 
-function setHidden(id, hidden) {
-  const element = $(id);
-  if (element) element.hidden = hidden;
+  if (element) {
+    element.addEventListener(event, callback);
+  }
 }
 
 function setText(id, value) {
   const element = $(id);
-  if (element) element.textContent = value;
+
+  if (element) {
+    element.textContent = value;
+  }
+}
+
+function setHidden(id, hidden) {
+  const element = $(id);
+
+  if (!element) return;
+
+  element.hidden = hidden;
+  element.style.display = hidden ? "none" : "";
 }
 
 function safeJSON(value, fallback) {
@@ -56,9 +66,10 @@ function safeJSON(value, fallback) {
   }
 }
 
-/* -------------------------
+
+/* =====================================
    THEME
-------------------------- */
+===================================== */
 
 function applyTheme(theme) {
   const selected = theme === "light" ? "light" : "dark";
@@ -69,13 +80,14 @@ function applyTheme(theme) {
   try {
     localStorage.setItem("noble_theme", selected);
   } catch (error) {
-    console.warn("Theme storage unavailable:", error);
+    console.warn(error);
   }
 
   const button = $("themeToggleBtn");
 
   if (button) {
     button.textContent = selected === "dark" ? "☀" : "☾";
+
     button.title = selected === "dark"
       ? "Switch to Light Mode"
       : "Switch to Dark Mode";
@@ -84,12 +96,14 @@ function applyTheme(theme) {
 
 function toggleTheme() {
   const current = document.body.dataset.theme || "dark";
+
   applyTheme(current === "dark" ? "light" : "dark");
 }
 
-/* -------------------------
+
+/* =====================================
    AVATAR
-------------------------- */
+===================================== */
 
 function setAvatarExpression(expression) {
   const allowed = [
@@ -101,11 +115,16 @@ function setAvatarExpression(expression) {
     "sad"
   ];
 
-  if (!allowed.includes(expression)) expression = "idle";
+  if (!allowed.includes(expression)) {
+    expression = "idle";
+  }
 
   ["nobleAvatar", "voiceAvatar"].forEach((id) => {
     const avatar = $(id);
-    if (avatar) avatar.dataset.expression = expression;
+
+    if (avatar) {
+      avatar.dataset.expression = expression;
+    }
   });
 
   const labels = {
@@ -127,26 +146,27 @@ function getExpression(text) {
     return "sad";
   }
 
-  if (/awesome|great|congratulations|excellent|wonderful|happy/.test(lower)) {
+  if (/awesome|great|congratulations|excellent|wonderful/.test(lower)) {
     return "happy";
   }
 
-  if (/thinking|let me think|analyzing|considering/.test(lower)) {
+  if (/thinking|analyzing|considering/.test(lower)) {
     return "thinking";
   }
 
   return "idle";
 }
 
-/* -------------------------
+
+/* =====================================
    CHAT STORAGE
-------------------------- */
+===================================== */
 
 function saveChats() {
   try {
     localStorage.setItem("noble_chats", JSON.stringify(chats));
   } catch (error) {
-    console.error("Could not save chats:", error);
+    console.error("Chat storage error:", error);
   }
 }
 
@@ -157,7 +177,7 @@ function loadChats() {
   );
 
   chats = Array.isArray(stored)
-    ? stored.filter((chat) =>
+    ? stored.filter(chat =>
         chat &&
         typeof chat.id === "string" &&
         Array.isArray(chat.messages)
@@ -169,12 +189,15 @@ function loadChats() {
 
 function createChat() {
   const chat = {
-    id: Date.now().toString() + Math.random().toString(36).slice(2, 7),
+    id: Date.now().toString() +
+      Math.random().toString(36).slice(2, 8),
+
     title: "New Chat",
     messages: []
   };
 
   chats.unshift(chat);
+
   currentChat = chat.id;
   activeChat = chat.messages;
 
@@ -185,52 +208,65 @@ function createChat() {
 }
 
 function ensureChat() {
-  const existing = chats.find((chat) => chat.id === currentChat);
+  const chat = chats.find(item => item.id === currentChat);
 
-  if (existing) {
-    if (!Array.isArray(existing.messages)) existing.messages = [];
-    activeChat = existing.messages;
-    return existing;
+  if (chat) {
+    activeChat = chat.messages;
+    return chat;
   }
 
   return createChat();
 }
 
+
+/* =====================================
+   CHAT HISTORY
+===================================== */
+
 function renderHistory() {
   const box = $("chatHistory");
+
   if (!box) return;
 
   box.replaceChildren();
 
   if (!chats.length) {
     const empty = document.createElement("div");
+
     empty.className = "history-empty";
     empty.textContent = "No conversations yet";
+
     box.appendChild(empty);
     return;
   }
 
-  chats.forEach((chat) => {
+  chats.forEach(chat => {
     const row = document.createElement("div");
+
     row.className = "history-row";
 
-    if (chat.id === currentChat) row.classList.add("active");
+    if (chat.id === currentChat) {
+      row.classList.add("active");
+    }
 
     const item = document.createElement("button");
+
     item.type = "button";
     item.className = "history-item";
     item.textContent = chat.title || "New Chat";
-    item.title = chat.title || "New Chat";
-    item.addEventListener("click", () => loadChat(chat.id));
+
+    item.addEventListener("click", () => {
+      loadChat(chat.id);
+    });
 
     const remove = document.createElement("button");
+
     remove.type = "button";
     remove.className = "history-action";
     remove.textContent = "×";
     remove.title = "Delete chat";
-    remove.setAttribute("aria-label", "Delete chat");
 
-    remove.addEventListener("click", (event) => {
+    remove.addEventListener("click", event => {
       event.stopPropagation();
       deleteChat(chat.id);
     });
@@ -243,74 +279,79 @@ function renderHistory() {
 }
 
 function filterHistory() {
-  const query = ($("historySearch")?.value || "").trim().toLowerCase();
+  const query = ($("historySearch")?.value || "")
+    .trim()
+    .toLowerCase();
 
-  document.querySelectorAll(".history-row").forEach((row) => {
-    const title = row.querySelector(".history-item")?.textContent || "";
-    row.style.display = title.toLowerCase().includes(query) ? "flex" : "none";
+  document.querySelectorAll(".history-row").forEach(row => {
+    const title =
+      row.querySelector(".history-item")?.textContent || "";
+
+    row.style.display =
+      title.toLowerCase().includes(query) ? "flex" : "none";
   });
 }
 
 function deleteChat(id) {
-  chats = chats.filter((chat) => chat.id !== id);
+  chats = chats.filter(chat => chat.id !== id);
 
   if (currentChat === id) {
     currentChat = null;
     activeChat = [];
+
     clearMessages();
+
     selectedFiles = [];
     renderFilePreview();
-    if (input) input.value = "";
+
+    if ($("userInput")) {
+      $("userInput").value = "";
+    }
   }
 
   saveChats();
   renderHistory();
 
-  if (!currentChat && chats.length === 0) {
-    showWelcome();
-  } else if (!currentChat && chats.length > 0) {
+  if (!currentChat && chats.length) {
     loadChat(chats[0].id);
+  } else if (!currentChat) {
+    showWelcome();
   }
-}
-
-function clearMessages() {
-  if (!messagesBox) return;
-  messagesBox.replaceChildren();
-}
-
-function showWelcome() {
-  const welcome = $("welcome");
-  if (!messagesBox || !welcome) return;
-
-  messagesBox.replaceChildren(welcome);
 }
 
 function loadChat(id) {
   stopGeneration();
   stopSpeaking();
 
-  const chat = chats.find((item) => item.id === id);
+  const chat = chats.find(item => item.id === id);
+
   if (!chat) return;
 
   currentChat = id;
-  activeChat = Array.isArray(chat.messages) ? chat.messages : [];
+  activeChat = chat.messages;
 
   clearMessages();
 
-  activeChat.forEach((message) => {
-    if (!message || typeof message.content !== "string") return;
+  activeChat.forEach(message => {
+    if (!message || typeof message.content !== "string") {
+      return;
+    }
 
-    const role = message.role === "assistant" || message.role === "ai"
-      ? "ai"
-      : "user";
+    const role =
+      message.role === "assistant" || message.role === "ai"
+        ? "ai"
+        : "user";
 
     addMessage(message.content, role, false);
   });
 
-  if (!activeChat.length) showWelcome();
+  if (!activeChat.length) {
+    showWelcome();
+  }
 
   renderHistory();
   closeSidebar();
+
   setAvatarExpression("idle");
 }
 
@@ -323,42 +364,74 @@ function newChat() {
   activeChat = [];
   selectedFiles = [];
 
-  if (input) input.value = "";
+  if ($("userInput")) {
+    $("userInput").value = "";
+  }
 
   renderFilePreview();
   showWelcome();
   renderHistory();
+
   setAvatarExpression("idle");
 }
 
-/* -------------------------
+
+/* =====================================
    MESSAGE DISPLAY
-------------------------- */
+===================================== */
+
+function clearMessages() {
+  const box = $("messages");
+
+  if (box) {
+    box.replaceChildren();
+  }
+}
+
+function showWelcome() {
+  const box = $("messages");
+  const welcome = $("welcome");
+
+  if (!box || !welcome) return;
+
+  box.replaceChildren(welcome);
+}
 
 function addMessage(text, role, save = true) {
-  if (!messagesBox) return null;
+  const box = $("messages");
+
+  if (!box) return null;
 
   const welcome = $("welcome");
-  if (welcome && welcome.parentNode) welcome.remove();
+
+  if (welcome?.parentNode) {
+    welcome.remove();
+  }
 
   const normalizedRole =
-    role === "ai" || role === "assistant" ? "assistant" : "user";
+    role === "ai" || role === "assistant"
+      ? "assistant"
+      : "user";
 
   const message = document.createElement("div");
+
   message.className = `message ${normalizedRole}`;
 
   const avatar = document.createElement("div");
+
   avatar.className = "message-avatar";
-  avatar.textContent = normalizedRole === "assistant" ? "✦" : "👤";
+  avatar.textContent =
+    normalizedRole === "assistant" ? "✦" : "👤";
 
   const content = document.createElement("div");
+
   content.className = "message-content";
   content.textContent = String(text);
 
   message.append(avatar, content);
-  messagesBox.appendChild(message);
 
-  messagesBox.scrollTop = messagesBox.scrollHeight;
+  box.appendChild(message);
+  box.scrollTop = box.scrollHeight;
 
   if (save) {
     const chat = ensureChat();
@@ -368,11 +441,15 @@ function addMessage(text, role, save = true) {
       content: String(text)
     });
 
-    if (normalizedRole === "user" && chat.title === "New Chat") {
-      chat.title = String(text).slice(0, 35) || "New Chat";
+    if (
+      normalizedRole === "user" &&
+      chat.title === "New Chat"
+    ) {
+      chat.title = String(text).slice(0, 35);
     }
 
     chat.messages = activeChat;
+
     saveChats();
     renderHistory();
   }
@@ -380,12 +457,13 @@ function addMessage(text, role, save = true) {
   return message;
 }
 
-/* -------------------------
+
+/* =====================================
    FILE ATTACHMENTS
-------------------------- */
+===================================== */
 
 function openFilePicker() {
-  if (fileInput) fileInput.click();
+  $("fileInput")?.click();
 }
 
 function addFiles(fileList) {
@@ -399,12 +477,12 @@ function addFiles(fileList) {
 
   for (const file of fileList) {
     if (!allowedTypes.includes(file.type)) {
-      alert(`Unsupported file type: ${file.name}`);
+      alert("Unsupported file type: " + file.name);
       continue;
     }
 
     if (file.size > 8 * 1024 * 1024) {
-      alert(`${file.name} is larger than 8 MB.`);
+      alert(file.name + " is larger than 8 MB.");
       continue;
     }
 
@@ -413,37 +491,42 @@ function addFiles(fileList) {
       break;
     }
 
-    const duplicate = selectedFiles.some(
-      (existing) =>
-        existing.name === file.name &&
-        existing.size === file.size &&
-        existing.lastModified === file.lastModified
+    const duplicate = selectedFiles.some(existing =>
+      existing.name === file.name &&
+      existing.size === file.size &&
+      existing.lastModified === file.lastModified
     );
 
-    if (!duplicate) selectedFiles.push(file);
+    if (!duplicate) {
+      selectedFiles.push(file);
+    }
   }
 
   renderFilePreview();
 }
 
 function renderFilePreview() {
-  if (!filePreview) return;
+  const preview = $("filePreview");
 
-  filePreview.replaceChildren();
+  if (!preview) return;
+
+  preview.replaceChildren();
 
   selectedFiles.forEach((file, index) => {
     const item = document.createElement("div");
+
     item.className = "attachment-item";
 
     const name = document.createElement("span");
+
     name.textContent = file.name;
     name.title = file.name;
 
     const remove = document.createElement("button");
+
     remove.type = "button";
     remove.textContent = "×";
     remove.title = "Remove attachment";
-    remove.setAttribute("aria-label", `Remove ${file.name}`);
 
     remove.addEventListener("click", () => {
       selectedFiles.splice(index, 1);
@@ -451,35 +534,47 @@ function renderFilePreview() {
     });
 
     item.append(name, remove);
-    filePreview.appendChild(item);
+    preview.appendChild(item);
   });
 }
 
 on("fileInput", "change", () => {
-  addFiles(Array.from(fileInput.files || []));
-  fileInput.value = "";
+  addFiles(Array.from($("fileInput").files || []));
+  $("fileInput").value = "";
 });
 
-/* -------------------------
+on("attachBtn", "click", openFilePicker);
+
+
+/* =====================================
    SEND MESSAGE
-------------------------- */
+===================================== */
 
 async function sendMessage(textOverride = null) {
   if (isGenerating) return;
 
+  const input = $("userInput");
+
   const text = String(
-    textOverride !== null ? textOverride : (input?.value || "")
+    textOverride !== null
+      ? textOverride
+      : input?.value || ""
   ).trim();
 
-  if (!text && selectedFiles.length === 0) return;
+  if (!text && selectedFiles.length === 0) {
+    return;
+  }
 
   ensureChat();
 
   const outgoingFiles = [...selectedFiles];
+
   selectedFiles = [];
   renderFilePreview();
 
-  if (textOverride === null && input) input.value = "";
+  if (textOverride === null && input) {
+    input.value = "";
+  }
 
   addMessage(
     text || "Please analyze my attached file.",
@@ -502,7 +597,7 @@ async function sendMessage(textOverride = null) {
       JSON.stringify(activeChat.slice(-30))
     );
 
-    outgoingFiles.forEach((file) => {
+    outgoingFiles.forEach(file => {
       formData.append("files", file, file.name);
     });
 
@@ -513,6 +608,7 @@ async function sendMessage(textOverride = null) {
     });
 
     const responseText = await response.text();
+
     let data;
 
     try {
@@ -522,14 +618,18 @@ async function sendMessage(textOverride = null) {
     }
 
     if (!response.ok) {
-      throw new Error(data.error || `Server error (${response.status}).`);
+      throw new Error(
+        data.error || `Server error (${response.status})`
+      );
     }
 
-    const reply = typeof data.reply === "string" && data.reply.trim()
-      ? data.reply
-      : "I couldn't generate a response.";
+    const reply =
+      typeof data.reply === "string" && data.reply.trim()
+        ? data.reply
+        : "I couldn't generate a response.";
 
     addMessage(reply, "ai");
+
     setAvatarExpression(getExpression(reply));
 
     if (voiceActive && !isMuted) {
@@ -538,10 +638,10 @@ async function sendMessage(textOverride = null) {
 
   } catch (error) {
     if (error.name !== "AbortError") {
-      console.error("Noble AI request error:", error);
+      console.error("Noble AI error:", error);
 
       addMessage(
-        `Error: ${error.message || "Something went wrong."}`,
+        "Error: " + (error.message || "Something went wrong."),
         "ai"
       );
 
@@ -563,9 +663,23 @@ async function sendMessage(textOverride = null) {
   }
 }
 
-/* -------------------------
+on("sendBtn", "click", () => sendMessage());
+
+on("userInput", "keydown", event => {
+  if (
+    event.key === "Enter" &&
+    !event.shiftKey &&
+    !event.isComposing
+  ) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+
+/* =====================================
    STOP GENERATION
-------------------------- */
+===================================== */
 
 function stopGeneration() {
   if (controller) {
@@ -585,9 +699,12 @@ function stopGeneration() {
   }
 }
 
-/* -------------------------
+on("stopBtn", "click", stopGeneration);
+
+
+/* =====================================
    VOICE MODE
-------------------------- */
+===================================== */
 
 function setVoiceCaption(text) {
   setText("voiceCaption", text);
@@ -599,7 +716,7 @@ function setVoiceStatus(text) {
 
 function startVoiceMode() {
   if (!SpeechRecognition) {
-    alert("Voice recognition is not supported in this browser. Try Chrome.");
+    alert("Voice recognition is not supported. Try Chrome.");
     return;
   }
 
@@ -609,6 +726,7 @@ function startVoiceMode() {
   isMuted = false;
 
   const overlay = $("voiceOverlay");
+
   overlay?.classList.add("active");
   overlay?.setAttribute("aria-hidden", "false");
 
@@ -616,6 +734,7 @@ function startVoiceMode() {
 
   setVoiceCaption("I'm listening. Talk to me.");
   setVoiceStatus("Listening");
+
   setAvatarExpression("listening");
 
   createRecognition();
@@ -625,12 +744,14 @@ function startVoiceMode() {
 function stopVoiceMode() {
   voiceActive = false;
   isMuted = false;
+
   recognitionShouldRestart = false;
 
   stopRecognition();
   stopSpeaking();
 
   const overlay = $("voiceOverlay");
+
   overlay?.classList.remove("active");
   overlay?.setAttribute("aria-hidden", "true");
 
@@ -639,11 +760,17 @@ function stopVoiceMode() {
 
 function updateMuteButton() {
   const button = $("muteBtn");
+
   const icon = button?.querySelector("span");
   const label = button?.querySelector("small");
 
-  if (icon) icon.textContent = isMuted ? "🔇" : "🎙";
-  if (label) label.textContent = isMuted ? "Unmute" : "Mute";
+  if (icon) {
+    icon.textContent = isMuted ? "🔇" : "🎙";
+  }
+
+  if (label) {
+    label.textContent = isMuted ? "Unmute" : "Mute";
+  }
 
   button?.classList.toggle("muted", isMuted);
 }
@@ -652,19 +779,24 @@ function toggleMute() {
   if (!voiceActive) return;
 
   isMuted = !isMuted;
+
   updateMuteButton();
 
   if (isMuted) {
     recognitionShouldRestart = false;
+
     stopRecognition();
     stopSpeaking();
 
     setVoiceStatus("Muted");
     setVoiceCaption("Microphone muted.");
+
     setAvatarExpression("idle");
+
   } else {
     setVoiceStatus("Listening");
     setVoiceCaption("I'm listening. Talk to me.");
+
     setAvatarExpression("listening");
 
     createRecognition();
@@ -672,9 +804,19 @@ function toggleMute() {
   }
 }
 
-/* -------------------------
+on("voiceMainBtn", "click", startVoiceMode);
+on("voiceEndBtn", "click", stopVoiceMode);
+on("voiceCloseBtn", "click", stopVoiceMode);
+on("muteBtn", "click", toggleMute);
+
+on("voiceAttachBtn", "click", () => {
+  openFilePicker();
+});
+
+
+/* =====================================
    SPEECH RECOGNITION
-------------------------- */
+===================================== */
 
 function createRecognition() {
   if (!SpeechRecognition) return;
@@ -682,6 +824,7 @@ function createRecognition() {
   stopRecognition();
 
   recognition = new SpeechRecognition();
+
   recognition.lang = "en-IN";
   recognition.continuous = true;
   recognition.interimResults = false;
@@ -695,10 +838,14 @@ function createRecognition() {
     }
   };
 
-  recognition.onresult = (event) => {
+  recognition.onresult = event => {
     let finalText = "";
 
-    for (let i = event.resultIndex; i < event.results.length; i++) {
+    for (
+      let i = event.resultIndex;
+      i < event.results.length;
+      i++
+    ) {
       const result = event.results[i];
 
       if (result.isFinal) {
@@ -708,22 +855,27 @@ function createRecognition() {
 
     finalText = finalText.trim();
 
-    if (finalText && voiceActive && !isMuted && !isGenerating) {
+    if (
+      finalText &&
+      voiceActive &&
+      !isMuted &&
+      !isGenerating
+    ) {
       recognitionShouldRestart = true;
+
       stopRecognition();
       sendMessage(finalText);
     }
   };
 
-  recognition.onerror = (event) => {
-    console.warn("Speech recognition error:", event.error);
+  recognition.onerror = event => {
+    console.warn("Voice recognition:", event.error);
 
     if (event.error === "not-allowed") {
       recognitionShouldRestart = false;
+
       setVoiceCaption("Please allow microphone permission.");
       setVoiceStatus("Permission needed");
-    } else if (event.error === "no-speech") {
-      setVoiceStatus("Listening");
     }
   };
 
@@ -748,14 +900,16 @@ function startRecognition() {
     !voiceActive ||
     isMuted ||
     isListening
-  ) return;
+  ) {
+    return;
+  }
 
   recognitionShouldRestart = true;
 
   try {
     recognition.start();
   } catch (error) {
-    console.warn("Recognition could not start:", error.message);
+    console.warn("Recognition start:", error.message);
   }
 }
 
@@ -776,16 +930,28 @@ function stopRecognition() {
   isListening = false;
 }
 
-/* -------------------------
+function restartRecognition() {
+  if (!voiceActive || isMuted || isSpeaking || isGenerating) {
+    return;
+  }
+
+  createRecognition();
+  startRecognition();
+}
+
+
+/* =====================================
    SPEECH OUTPUT
-------------------------- */
+===================================== */
 
 function speakReply(text) {
   if (
     !("speechSynthesis" in window) ||
     !voiceActive ||
     isMuted
-  ) return;
+  ) {
+    return;
+  }
 
   stopRecognition();
   speechSynthesis.cancel();
@@ -794,20 +960,25 @@ function speakReply(text) {
 
   setVoiceStatus("Speaking");
   setVoiceCaption("Noble AI is speaking...");
+
   setAvatarExpression("speaking");
 
   const utterance = new SpeechSynthesisUtterance(text);
+
   utterance.lang = "en-IN";
   utterance.rate = 1;
   utterance.pitch = 1.05;
   utterance.volume = 1;
 
   const voices = speechSynthesis.getVoices();
-  const selectedVoice = voices.find(
-    (voice) => voice.lang.toLowerCase() === "en-in"
+
+  const selectedVoice = voices.find(voice =>
+    voice.lang.toLowerCase() === "en-in"
   );
 
-  if (selectedVoice) utterance.voice = selectedVoice;
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  }
 
   utterance.onstart = () => {
     isSpeaking = true;
@@ -833,10 +1004,10 @@ function finishSpeaking() {
 
   setVoiceStatus("Listening");
   setVoiceCaption("I'm listening. Talk to me.");
+
   setAvatarExpression("listening");
 
-  createRecognition();
-  startRecognition();
+  restartRecognition();
 }
 
 function stopSpeaking() {
@@ -847,22 +1018,28 @@ function stopSpeaking() {
   isSpeaking = false;
 }
 
-/* -------------------------
+
+/* =====================================
    SIDEBAR
-------------------------- */
+===================================== */
+
+const sidebar = $("sidebar");
 
 function openSidebar() {
   sidebar?.classList.add("open");
+
   $("sidebarBackdrop")?.classList.add("active");
 }
 
 function closeSidebar() {
   sidebar?.classList.remove("open");
+
   $("sidebarBackdrop")?.classList.remove("active");
 }
 
 on("menuBtn", "click", openSidebar);
 on("moreBtn", "click", openSidebar);
+
 on("closeSidebarBtn", "click", closeSidebar);
 on("sidebarBackdrop", "click", closeSidebar);
 
@@ -871,9 +1048,10 @@ on("newChatBtn", "click", () => {
   closeSidebar();
 });
 
-/* -------------------------
-   SETTINGS
-------------------------- */
+
+/* =====================================
+   SETTINGS MODAL
+===================================== */
 
 function openModal(id) {
   const modal = $(id);
@@ -896,7 +1074,9 @@ on("settingsBtn", "click", () => {
   openModal("settingsModal");
 });
 
-on("closeSettingsBtn", "click", () => closeModal("settingsModal"));
+on("closeSettingsBtn", "click", () => {
+  closeModal("settingsModal");
+});
 
 on("saveSettingsBtn", "click", () => {
   const model = $("modelInput")?.value.trim();
@@ -908,24 +1088,135 @@ on("saveSettingsBtn", "click", () => {
       localStorage.removeItem("noble_model");
     }
   } catch (error) {
-    console.warn("Could not save model setting:", error);
+    console.warn("Settings storage error:", error);
   }
 
   closeModal("settingsModal");
-  alert("Settings saved in this browser.");
+  alert("Settings saved successfully!");
 });
 
-/* -------------------------
-   PRO MODAL
-------------------------- */
 
-on("proBtn", "click", () => openModal("proModal"));
+/* =====================================
+   PRO MODAL
+===================================== */
+
+on("proBtn", "click", () => {
+  openModal("proModal");
+});
 
 on("proSidebarBtn", "click", () => {
   closeSidebar();
   openModal("proModal");
 });
 
-on("closeProBtn", "click", () => closeModal("proModal"));
+on("closeProBtn", "click", () => {
+  closeModal("proModal");
+});
 
-on("proLearnBtn", "click", () 
+on("proLearnBtn", "click", () => {
+  closeModal("proModal");
+  alert("Noble AI Pro information coming soon!");
+});
+
+
+/* =====================================
+   OTHER BUTTONS
+===================================== */
+
+on("themeToggleBtn", "click", toggleTheme);
+
+on("historySearch", "input", filterHistory);
+
+on("helpBtn", "click", () => {
+  alert(
+    "Welcome to Noble AI!\n\n" +
+    "Type a message and press Send to start chatting."
+  );
+});
+
+
+/* =====================================
+   SUGGESTION BUTTONS
+===================================== */
+
+document.querySelectorAll(".suggestion").forEach(button => {
+  button.addEventListener("click", () => {
+    const text =
+      button.dataset.prompt ||
+      button.textContent.trim();
+
+    if (text) {
+      sendMessage(text);
+    }
+  });
+});
+
+
+/* =====================================
+   MODAL BACKDROPS
+===================================== */
+
+["settingsModal", "proModal"].forEach(id => {
+  const modal = $(id);
+
+  if (!modal) return;
+
+  modal.addEventListener("click", event => {
+    if (event.target === modal) {
+      closeModal(id);
+    }
+  });
+});
+
+
+/* =====================================
+   KEYBOARD SHORTCUTS
+===================================== */
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeSidebar();
+    closeModal("settingsModal");
+    closeModal("proModal");
+
+    if (voiceActive) {
+      stopVoiceMode();
+    }
+  }
+});
+
+
+/* =====================================
+   INITIALIZATION
+===================================== */
+
+function initializeNoble() {
+  let savedTheme = "dark";
+
+  try {
+    savedTheme = localStorage.getItem("noble_theme") || "dark";
+  } catch (error) {
+    console.warn("Theme storage unavailable:", error);
+  }
+
+  applyTheme(savedTheme);
+
+  loadChats();
+
+  if (chats.length > 0) {
+    loadChat(chats[0].id);
+  } else {
+    showWelcome();
+  }
+
+  setHidden("stopBtn", true);
+  setHidden("sendBtn", false);
+
+  setAvatarExpression("idle");
+
+  renderFilePreview();
+
+  console.log("Noble AI initialized successfully.");
+}
+
+initializeNoble();
